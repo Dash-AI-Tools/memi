@@ -1,0 +1,12 @@
+.git
+.github
+.claude
+.serena
+openspec
+docs
+*.md
+.env
+.env.*
+docker-compose*.yml
+bin
+dist

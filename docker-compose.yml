@@ -1,0 +1,43 @@
+# Production / Dokploy compose file.
+# - No host ports are bound: Dokploy routes your domain to service "memi" on port 8080.
+# - For local use, docker-compose.override.yml (applied automatically by `docker compose up`)
+#   publishes port 8080 on your machine.
+name: memi
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: memi
+      POSTGRES_DB: memi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - memi-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U memi -d memi"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  memi:
+    build: .
+    image: ${MEMI_IMAGE:-memi:local}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    expose:
+      - "8080"
+    environment:
+      DATABASE_URL: postgres://memi:${POSTGRES_PASSWORD}@db:5432/memi?sslmode=disable
+      MEMI_BASE_URL: ${MEMI_BASE_URL:-http://localhost:8080}
+      MEMI_ALLOW_SIGNUP: ${MEMI_ALLOW_SIGNUP:-true}
+      MEMI_MAX_UPLOAD_MB: ${MEMI_MAX_UPLOAD_MB:-10}
+      MEMI_DEFAULT_TIMEZONE: ${MEMI_DEFAULT_TIMEZONE:-UTC}
+      MEMI_DEFAULT_CURRENCY: ${MEMI_DEFAULT_CURRENCY:-USD}
+      MEMI_TRUST_PROXY: ${MEMI_TRUST_PROXY:-true}
+      MEMI_LOG_LEVEL: ${MEMI_LOG_LEVEL:-info}
+
+volumes:
+  memi-db:

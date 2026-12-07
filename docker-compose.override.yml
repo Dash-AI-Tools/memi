@@ -1,0 +1,7 @@
+# Local development only: `docker compose up` merges this file automatically and
+# publishes Memi on http://localhost:8080. Dokploy deploys docker-compose.yml with an
+# explicit -f flag, so this file is ignored there.
+services:
+  memi:
+    ports:
+      - "127.0.0.1:8080:8080"
