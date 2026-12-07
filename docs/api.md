@@ -11,7 +11,7 @@ export TOKEN=memi_...
 
 ## Authentication
 
-Every request needs `Authorization: Bearer $TOKEN`. A `read` token can use `GET` endpoints and `POST /aggregate`; anything that creates, changes or deletes needs a `write` token and, in the collection, the editor or owner role. Collections you are not a member of behave as not found.
+Every request needs `Authorization: Bearer $TOKEN`; a 401 response carries `WWW-Authenticate: Bearer realm="memi"`. Unknown paths under `/api/v1/` answer `404 not_found` once authenticated. A `read` token can use `GET` endpoints and `POST /aggregate`; anything that creates, changes or deletes needs a `write` token and, in the collection, the editor or owner role. Collections you are not a member of behave as not found.
 
 ## Errors
 
@@ -22,14 +22,20 @@ Errors are JSON:
            "details": {"amount": "amount is required"}}}
 ```
 
+`details` is always an object mapping field names to messages; it is empty (`{}`) when the error is not about specific fields.
+
 | HTTP status | `code` | Meaning |
 | --- | --- | --- |
 | 401 | `unauthorized` | Missing, malformed, unknown or revoked token. |
 | 403 | `forbidden` | Read-only token, or your role does not allow the action. |
 | 404 | `not_found` | No such resource, or you cannot see it. |
-| 422 | `validation` | Invalid input. `details` maps field names to messages. |
-| 413 | `too_large` | Upload exceeds `MEMI_MAX_UPLOAD_MB`. |
+| 409 | `conflict` | The change conflicts with the current state. |
+| 413 | `too_large` | Upload exceeds `MEMI_MAX_UPLOAD_MB`, or a JSON body exceeds 1 MB. |
+| 422 | `validation` | Invalid input: a bad value, an unknown JSON key, malformed or empty JSON, or conflicting parameters such as `range` with `from`/`to`. `details` maps field names to messages. |
+| 429 | `rate_limited` | Too many requests. |
 | 500 | `internal` | Unexpected server error. |
+
+JSON request bodies must be a single object of at most 1 MB, and unknown keys are rejected with `422` so that typos do not go unnoticed.
 
 Messages are written to be actionable (for example they list valid type keys or select options).
 
@@ -43,11 +49,18 @@ The authenticated user and token.
 curl -s -H "Authorization: Bearer $TOKEN" $MEMI/api/v1/me
 ```
 
-Returns name, email, token name, scope, default collection and your collections with roles.
+Returns `name`, `email`, `token_name`, `scope`, `default_collection` (a slug) and `collections`, your collections with your `role` in each.
+
+```json
+{"name": "Luis", "email": "luis@example.com", "token_name": "Grok on phone", "scope": "write",
+ "default_collection": "casa",
+ "collections": [{"id": "0c7e...", "slug": "casa", "name": "Casa", "description": "", "is_personal": false,
+                  "timezone": "Europe/Madrid", "currency": "EUR", "role": "editor", "created_at": "...", "updated_at": "..."}]}
+```
 
 ### GET /api/v1/collections
 
-Collections you belong to, with role, timezone and currency.
+Collections you belong to, with role, timezone and currency, as `{"collections": [...]}` (same collection objects as in `/me`).
 
 ```bash
 curl -s -H "Authorization: Bearer $TOKEN" $MEMI/api/v1/collections
@@ -55,7 +68,7 @@ curl -s -H "Authorization: Bearer $TOKEN" $MEMI/api/v1/collections
 
 ### GET /api/v1/collections/{collection}/types
 
-Entry types of a collection, with field definitions. `{collection}` is an id, slug or exact name.
+Entry types of a collection, with field definitions, as `{"collection": "<slug>", "currency": "EUR", "types": [...]}`. Each type has `id`, `key`, `name`, `description`, `icon`, `color`, `date_field`, `fields`, `position`, `entry_count`, `created_at` and `updated_at`. `{collection}` is an id, slug or exact name.
 
 ```bash
 curl -s -H "Authorization: Bearer $TOKEN" $MEMI/api/v1/collections/casa/types
@@ -73,10 +86,10 @@ Search entries. Query parameters:
 | `tag` | Tag. Repeat for several; entries must have all. |
 | `author` | `me`, email, display name or user id. |
 | `range` | `today`, `yesterday`, `this_week`, `last_week`, `this_month`, `last_month`, `this_year`, `last_7d`, `last_30d`, `next_7d`, `next_30d`, `upcoming`, `past`. |
-| `from`, `to` | Absolute bounds, inclusive (`YYYY-MM-DD` or RFC 3339). Not with `range`. |
+| `from`, `to` | Absolute bounds, inclusive (`YYYY-MM-DD` or RFC 3339). Combining them with `range` is a `422` validation error. |
 | `sort` | `date_desc` (default), `date_asc`, `created_desc`, `updated_desc`, `relevance` (needs `q`). |
-| `limit` | Default 20, maximum 200. |
-| `offset` | Default 0. |
+| `limit` | Default 20, maximum 200. Must be a non-negative integer. |
+| `offset` | Default 0. Must be a non-negative integer. |
 
 Field conditions (`where`) are not available on this endpoint; use `POST /aggregate` for field-based questions or filter on the client.
 
@@ -85,11 +98,22 @@ curl -s -H "Authorization: Bearer $TOKEN" \
   "$MEMI/api/v1/entries?type=reminder&range=next_7d&sort=date_asc&limit=10"
 ```
 
-Response: an object with `entries` and `total` (the number of matches, not the page size).
+Response: an object with `entries`, `total` (the number of matches, not the page size) and `offset`. Unlike the MCP `search` tool, bodies are returned in full.
+
+```json
+{"entries": [{"id": "5b0c...", "collection_id": "0c7e...", "type": "reminder", "type_name": "Reminder", "type_icon": "...",
+              "title": "Renew car insurance", "body": "", "data": {"remind_at": "2026-12-09T09:00:00Z", "done": false},
+              "tags": [], "at": "2026-12-09T09:00:00Z", "created_by": "5f2d...", "author_name": "Luis",
+              "created_via": "Grok on phone", "token_id": "a1b2...", "created_at": "2026-12-07T10:12:03Z",
+              "updated_at": "2026-12-07T10:12:03Z", "attachment_count": 0}],
+ "total": 1, "offset": 0}
+```
+
+`at` is the primary date and `created_via` the name of the token that wrote the entry (`web` for the web app). Entries last edited by someone also carry `updated_by` and `updated_by_name`.
 
 ### POST /api/v1/entries
 
-Create an entry. The body matches MCP `remember`: `type` (required), `title`, `body`, `data`, `tags`, `date`, plus optional `collection`. At least one of `title` or `body` is required.
+Create an entry. The body has the same fields as MCP `remember`: `type` (required), `title`, `body`, `data`, `tags`, `date`, plus optional `collection`. At least one of `title` or `body` is required.
 
 ```bash
 curl -s -X POST $MEMI/api/v1/entries \
@@ -97,7 +121,7 @@ curl -s -X POST $MEMI/api/v1/entries \
   -d '{"type":"expense","title":"Supermarket","data":{"amount":82.40,"category":"groceries"},"tags":["weekly"]}'
 ```
 
-Returns `201` with the created entry. A missing required field returns `422`:
+Returns `201` with the created entry (same shape as above) and a `Location: /api/v1/entries/{id}` header. A missing required field returns `422`:
 
 ```json
 {"error": {"code": "validation", "message": "...", "details": {"amount": "amount is required"}}}
@@ -105,7 +129,7 @@ Returns `201` with the created entry. A missing required field returns `422`:
 
 ### GET /api/v1/entries/{id}
 
-One entry with full body, data, tags, attribution and attachment metadata (each attachment has a download `url`).
+One entry (same shape as in the list) with an extra `attachments` array. Each attachment has `id`, `entry_id`, `filename`, `content_type`, `size_bytes`, `uploaded_by`, `uploaded_by_name`, `created_at` and a download `url`.
 
 ```bash
 curl -s -H "Authorization: Bearer $TOKEN" $MEMI/api/v1/entries/$ID
@@ -121,7 +145,7 @@ curl -s -X PATCH $MEMI/api/v1/entries/$ID \
   -d '{"data":{"done":true}}'
 ```
 
-Returns the updated entry.
+Returns `200` with the updated entry.
 
 ### DELETE /api/v1/entries/{id}
 
@@ -129,7 +153,7 @@ Returns the updated entry.
 curl -s -X DELETE -H "Authorization: Bearer $TOKEN" $MEMI/api/v1/entries/$ID
 ```
 
-The entry and its attachments are deleted permanently.
+Returns `204 No Content` with an empty body. The entry and its attachments are deleted permanently.
 
 ### POST /api/v1/entries/{id}/attachments
 
@@ -140,11 +164,11 @@ curl -s -X POST $MEMI/api/v1/entries/$ID/attachments \
   -H "Authorization: Bearer $TOKEN" -F "file=@receipt.png"
 ```
 
-Returns the attachment metadata (id, filename, content type, size, uploader, `url`).
+Returns `201` with the attachment metadata (`id`, `entry_id`, `filename`, `content_type`, `size_bytes`, `uploaded_by`, `uploaded_by_name`, `created_at`, `url`) and a `Location: /api/v1/attachments/{id}` header. A missing `file` field or a body that is not `multipart/form-data` is a `422`.
 
 ### GET /api/v1/attachments/{id}
 
-Download an attachment. Any member of the entry's collection can download. Images and PDF are served inline; everything else as a download. The response sets `X-Content-Type-Options: nosniff`.
+Download an attachment. Any member of the entry's collection can download. Raster images and PDF are served inline; everything else, including SVG, is sent as a download. The response sets `X-Content-Type-Options: nosniff` and a restrictive `Content-Security-Policy`.
 
 ```bash
 curl -s -H "Authorization: Bearer $TOKEN" -o receipt.png $MEMI/api/v1/attachments/$ATT_ID
@@ -152,7 +176,7 @@ curl -s -H "Authorization: Bearer $TOKEN" -o receipt.png $MEMI/api/v1/attachment
 
 ### POST /api/v1/aggregate
 
-Aggregate over entries matching a filter. The body matches MCP `aggregate`: `op` (`count`, `sum`, `avg`, `min`, `max`), `field` (numeric, for everything but `count`), `group_by` (`type`, `tag`, `author`, `day`, `week`, `month` or a field key) and the filter model (`collection`, `query`, `types`, `tags`, `author`, `range`, `from`, `to`, `where`).
+Aggregate over entries matching a filter. The body matches MCP `aggregate`: `op` (`count`, `sum`, `avg`, `min`, `max`), `field` (numeric, for everything but `count`), `group_by` (`type`, `tag`, `author`, `day`, `week`, `month` or a field key) and the filter model (`collection`, `query`, `types`, `tags`, `author`, `range`, `from`, `to`, `where`). Unlike `GET /entries`, the body is JSON, so `where` conditions are available. `op` defaults to `count` when omitted.
 
 ```bash
 curl -s -X POST $MEMI/api/v1/aggregate \

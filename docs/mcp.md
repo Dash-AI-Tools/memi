@@ -5,10 +5,10 @@ Memi exposes its memory to AI agents through the Model Context Protocol. This pa
 ## Endpoint and authentication
 
 - URL: `<MEMI_BASE_URL>/mcp` (for example `http://localhost:8080/mcp`)
-- Transport: Streamable HTTP
-- Auth: `Authorization: Bearer memi_...` on every request. Without a valid token the server answers HTTP 401 with `WWW-Authenticate: Bearer`.
+- Transport: Streamable HTTP, stateless: there is no server-side session, so every request is authenticated on its own and a server restart or a proxy in front loses nothing.
+- Auth: `Authorization: Bearer memi_...` on every request. Without a valid token the server answers HTTP 401 with `WWW-Authenticate: Bearer` (a missing header gets a plain-text message that shows the expected header).
 
-Create tokens in the web app (Tokens page). A token acts as its owner: tool calls follow the same roles as the web app (owner, editor, viewer) and the token's scope. A `read` token can use every tool except those that write (`save_type`, `remember`, `update_entry`, `delete_entry`, `attach_file`, `save_dashboard`); those return an error saying the token is read-only. Non-members of a collection get "not found", never "forbidden".
+Create tokens in the web app (Tokens page). A token acts as its owner: tool calls follow the same roles as the web app (owner, editor, viewer) and the token's scope. A `read` token can use every tool except those that write (`save_type`, `remember`, `update_entry`, `delete_entry`, `attach_file`, `save_dashboard`); those return an error saying the token has read-only scope. Non-members of a collection get "not found", never "forbidden".
 
 Client setup snippets are in the [README](../README.md#connect-your-agent).
 
@@ -16,11 +16,12 @@ Client setup snippets are in the [README](../README.md#connect-your-agent).
 
 On connection the server sends instructions that tell the agent, in short:
 
-- what Memi is: a shared memory of typed entries in personal or shared collections;
-- to call `whoami` first (identity, default collection, roles) and `list_types` before writing, and to choose the entry type by its description;
-- that every entry records who wrote it and via which token.
+- what Memi is: a shared memory of typed entries in personal or shared collections that people and agents read and write together;
+- to call `whoami` first (identity, token scope, default collection, roles) and `list_types` before writing, and to pick the most specific type;
+- how to write: put the type's attributes in `data` using the keys from `list_types`, use `tags` for free-form topics, give money as plain numbers in the collection currency, send dates as `YYYY-MM-DD` or RFC 3339, and search before creating to avoid duplicates;
+- to use `search` for finding entries and `aggregate` for totals, counts and breakdowns, and to read tool errors and retry with corrected arguments.
 
-Every tool has a description and a JSON input schema with described parameters. Results come back as structured content plus a short text rendering.
+Every tool has a description and a JSON input schema with described parameters. Results come back as structured content plus a short text rendering. Entry dates in results are RFC 3339 in UTC.
 
 ## Conventions
 
@@ -28,7 +29,7 @@ Every tool has a description and a JSON input schema with described parameters. 
 - Ids are UUIDs.
 - Dates: `YYYY-MM-DD`, or RFC 3339 datetimes (`2026-03-03T09:00:00+01:00`). A datetime without an offset is read in the collection's timezone.
 - Numbers: numeric strings such as `"42.50"` are accepted for number and money fields and stored as numbers.
-- Person fields and `author`: accept `"me"`, a member's email, or a member's display name (case-insensitive, must be unambiguous).
+- Person fields and `author`: accept `"me"`, a member's email, a member's display name or a user id (case-insensitive, must be unambiguous).
 - Select fields: values must match one of the field's options (case-insensitive matching is applied to the option list; errors list the allowed options).
 
 ## Tools
@@ -37,21 +38,24 @@ Every tool has a description and a JSON input schema with described parameters. 
 
 Who the token belongs to and what it can reach. No parameters.
 
-Result: name, email, token name, scope (`read` or `write`), default collection, and the collections you belong to with your role.
+Result: `name`, `email`, `token_name`, `scope` (`read` or `write`), `default_collection` (a slug) and `collections`, the collections you belong to with your role. Each collection has `id`, `slug`, `name`, `description`, `role`, `timezone`, `currency` and `personal`.
 
 ```json
 {
   "name": "Luis", "email": "luis@example.com",
-  "token": "Grok on phone", "scope": "write",
+  "token_name": "Grok on phone", "scope": "write",
   "default_collection": "casa",
-  "collections": [{"slug": "casa", "name": "Casa", "role": "editor"},
-                  {"slug": "luis-s-memory", "name": "Luis's memory", "role": "owner"}]
+  "collections": [
+    {"id": "0c7e...", "slug": "casa", "name": "Casa", "role": "editor",
+     "timezone": "Europe/Madrid", "currency": "EUR", "personal": false},
+    {"id": "9a41...", "slug": "luis-s-memory", "name": "Luis's memory", "role": "owner",
+     "timezone": "Europe/Madrid", "currency": "EUR", "personal": true}]
 }
 ```
 
 ### list_collections
 
-Collections you belong to, with role, member names, timezone and currency. No parameters.
+Collections you belong to, with role, timezone and currency, and a `members` list (`name`, `role`) for each. No parameters. Result: `{"collections": [...]}` with the same collection fields as `whoami`.
 
 ### list_types
 
@@ -59,7 +63,7 @@ Collections you belong to, with role, member names, timezone and currency. No pa
 | --- | --- | --- | --- |
 | `collection` | string | no | Default resolution applies. |
 
-Returns each type's `key`, `name`, `description`, `date_field` and `fields` (each with `key`, `label`, `kind`, `required`, `options`, `currency`). Call this before writing so you know the valid keys and fields.
+Returns `collection` (the slug), `currency` and `types`. Each type has `key`, `name`, `description`, `icon`, `color`, `date_field`, `entry_count` and `fields` (each with `key`, `label`, `kind`, `required`, `options`, `currency`). Call this before writing so you know the valid keys and fields.
 
 Field kinds: `text`, `longtext`, `number`, `money`, `date`, `datetime`, `boolean`, `select`, `multiselect`, `person`, `url`.
 
@@ -92,7 +96,7 @@ Create a type, or replace its definition when the key already exists. Needs a `w
 | `date_field` | string | no | Key of a `date` or `datetime` field used as the entry's primary date. |
 | `fields` | array | yes | Field definitions: `key`, `label`, `kind`, `required` (bool), `options` (select/multiselect), `currency` (money, overrides the collection currency). |
 
-Replacing a definition does not rewrite existing entries. Values of removed fields are kept but ignored.
+Replacing a definition does not rewrite existing entries. Values of removed fields are kept but ignored. Result: the saved type, in the same shape as an item of `list_types`.
 
 ```json
 {"key": "pet_vet", "name": "Vet visit", "date_field": "visit_at",
@@ -124,7 +128,16 @@ Example call:
  "tags": ["weekly"], "date": "2026-12-05"}
 ```
 
-Result: the created entry, including `id`, `type`, `title`, `data`, `tags`, `at` (primary date), `created_by`/`author_name`, and `created_via` (the token name).
+Result: the created entry with its full body:
+
+```json
+{"id": "5b0c...", "collection_id": "0c7e...", "type": "expense", "title": "Supermarket", "body": "",
+ "data": {"amount": 82.4, "category": "groceries", "paid_by": "5f2d...", "spent_on": "2026-12-05"},
+ "tags": ["weekly"], "date": "2026-12-05T00:00:00Z", "author": "Luis", "token_name": "Grok on phone",
+ "created_at": "2026-12-07T10:12:03Z", "updated_at": "2026-12-07T10:12:03Z", "attachment_count": 0}
+```
+
+`date` is the primary date (UTC), `author` the member's name and `token_name` the token that created it (`web` for entries made in the web app). Person fields are stored as user ids.
 
 ### search
 
@@ -144,7 +157,7 @@ Search entries with the shared filter model (see below).
 | `limit` | integer | Default 20, maximum 200. |
 | `offset` | integer | Default 0. |
 
-Result: `entries` (each with `id`, `type`, `title`, a body excerpt of up to 500 characters, `data`, `tags`, primary date, author, token name, attachment count) and `total` (the number of matches, regardless of `limit`).
+Result: `total` (the number of matches, regardless of `limit`), `count` (entries in this page), `offset` and `entries`. Each entry has `id`, `collection_id`, `type`, `title`, `body` (an excerpt of up to 500 characters), `data`, `tags`, `date`, `author`, `token_name`, `created_at`, `updated_at` and `attachment_count`; use `get_entry` for the full body and the attachments.
 
 Example, not-done reminders in the next week:
 
@@ -158,7 +171,7 @@ Example, not-done reminders in the next week:
 | --- | --- | --- |
 | `id` | string | yes |
 
-Returns one entry with its full body, data, tags, attribution (created by, via which token, last updated by) and attachment metadata (filename, content type, size, uploader, download `url`). Download URLs need the same bearer token.
+Returns one entry in the same shape as a `remember` result (full body, data, tags, `author`, `token_name`) plus `attachments`, each with `id`, `filename`, `content_type`, `size_bytes` and a download `url`. Download URLs need the same bearer token.
 
 ### update_entry
 
@@ -178,7 +191,7 @@ Partial update. Needs a `write` token and the editor role.
 {"id": "5b0c...", "data": {"done": true}}
 ```
 
-Only the supplied properties change; the entry's updated-by and updated-at change too.
+Only the supplied properties change; `updated_at` changes too. Result: the updated entry.
 
 ### delete_entry
 
@@ -186,7 +199,7 @@ Only the supplied properties change; the entry's updated-by and updated-at chang
 | --- | --- | --- |
 | `id` | string | yes |
 
-Permanently deletes the entry and its attachments. Needs a `write` token and the editor role.
+Permanently deletes the entry and its attachments. Needs a `write` token and the editor role. Result: `{"deleted": true, "id": "..."}`.
 
 ### attach_file
 
@@ -196,10 +209,10 @@ Attach a file to an entry. Needs a `write` token and the editor role.
 | --- | --- | --- | --- |
 | `entry_id` | string | yes | |
 | `filename` | string | yes | |
-| `content_base64` | string | yes | Standard base64 of the file. Invalid base64 is a validation error. |
+| `content_base64` | string | yes | Base64 of the file, with no `data:` prefix needed (a `data:` URL prefix, line breaks, URL-safe alphabet and missing padding are tolerated). Invalid base64 is a validation error. |
 | `content_type` | string | no | MIME type; detected from the content when omitted. |
 
-Limits: each file up to `MEMI_MAX_UPLOAD_MB` (default 10 MB), at most 20 attachments per entry.
+Result: the attachment (`id`, `filename`, `content_type`, `size_bytes`, `url`). Limits: each file up to `MEMI_MAX_UPLOAD_MB` (default 10 MB), at most 20 attachments per entry. Base64 inflates the payload by a third, so large files are better sent through the [REST API](api.md#post-apiv1entriesidattachments).
 
 ### aggregate
 
@@ -207,7 +220,7 @@ Compute a number over the entries matching a filter.
 
 | Parameter | Type | Notes |
 | --- | --- | --- |
-| `op` | string | `count`, `sum`, `avg`, `min`, `max`. Required by the contract; `count` is assumed if empty. |
+| `op` | string | Required: `count`, `sum`, `avg`, `min`, `max`. |
 | `field` | string | Required for `sum`, `avg`, `min`, `max`. Must be a `number` or `money` field. |
 | `group_by` | string | Optional; see the aggregation section. |
 | `collection`, `query`, `types`, `tags`, `author`, `range`, `from`, `to`, `where` | | The filter model, same as `search`. `sort`, `limit` and `offset` are ignored. |
@@ -215,12 +228,13 @@ Compute a number over the entries matching a filter.
 Result:
 
 ```json
-{"op": "sum", "field": "amount", "group_by": "category", "total": 163.9, "count": 4, "currency": "EUR",
+{"collection": "casa", "op": "sum", "field": "amount", "group_by": "category", "total": 163.9, "count": 4,
+ "currency": "EUR",
  "groups": [{"key": "groceries", "label": "groceries", "value": 140.8, "count": 3},
             {"key": "health", "label": "health", "value": 23.1, "count": 1}]}
 ```
 
-`total` is the overall value across all matching entries; `count` is how many entries contributed.
+`total` is the overall value across all matching entries; `count` is how many entries contributed. `field`, `group_by` and `currency` are omitted when they do not apply; `groups` is empty without `group_by`.
 
 ### list_dashboards
 
@@ -228,7 +242,7 @@ Result:
 | --- | --- | --- |
 | `collection` | string | no |
 
-Returns each dashboard's id, name, description and number of views.
+Result: `collection` and `dashboards`, each with `id`, `name`, `description` and `views` (the titles of its panels). Use `get_dashboard` for computed results.
 
 ### get_dashboard
 
@@ -237,13 +251,19 @@ Returns a dashboard with every view's computed results.
 | Parameter | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `id` | string | yes | |
-| `range` | string | no | Dashboard-wide relative range. Replaces the date range of views that have one. |
-| `from`, `to` | string | no | Dashboard-wide absolute range. |
-| `author` | string | no | Narrows every view to this author. |
-| `tags` | string[] | no | Narrows every view to entries with all these tags. |
-| `query` | string | no | Narrows every view with this text query, in addition to its own. |
+| `range` | string | no | Dashboard-wide relative range. Replaces the date range of every view, including views that have none. |
+| `from`, `to` | string | no | Dashboard-wide absolute range (`YYYY-MM-DD`). Replaces view ranges like `range`. |
+| `author` | string | no | Replaces each view's author. |
+| `tags` | string[] | no | Added to each view's tags: entries must have all of them. |
+| `query` | string | no | Text query every view must also match, in addition to its own. |
 
-Each view result has `title`, `kind`, `width` and either entries (`list`, `table`) or a `value` (`metric`) or `groups` (`breakdown`). A view whose configuration no longer validates reports an `error` string instead of failing the whole dashboard.
+Result: `id`, `name`, `description` and `views`. Each view result has `title`, `kind` and then, by kind: `total`, `entries` (and `columns` for `table`) for `list` and `table`; `op`, `field`, `value`, `count` and `currency` for `metric`; the same plus `groups` (`key`, `label`, `value`, `count`) for `breakdown`, where `value` is the overall total. A view whose configuration no longer validates reports an `error` string instead of failing the whole dashboard.
+
+```json
+{"id": "c3d1...", "name": "Overview", "views": [
+  {"title": "Spent this month", "kind": "metric", "total": 0, "op": "sum", "field": "amount",
+   "value": 163.9, "count": 4, "currency": "EUR"}]}
+```
 
 ### save_dashboard
 
@@ -270,7 +290,7 @@ A view has:
 | `op`, `field` | `metric` and `breakdown`: `count`, `sum`, `avg`, `min`, `max` and a numeric field. |
 | `group_by` | `breakdown` only: a dimension from the aggregation section. |
 
-Invalid views fail the save with an error identifying the view.
+Invalid views fail the save with an error identifying the view. Result: the saved dashboard (`id`, `name`, `description`, `views` with `title`, `kind`, `width`, `filter`, `limit`, `columns`, `op`, `field`, `group_by`).
 
 ```json
 {"name": "Money", "views": [
@@ -366,9 +386,10 @@ Validation, permission and not-found problems are returned as normal tool result
 - missing required field: the error names the field (`amount is required`);
 - sort `relevance` without a `query`: the error says to add a query or choose another sort;
 - read-only token: the error says the token is read-only;
-- not found: the same message whether the entry does not exist or you cannot see it.
+- not found: the same message whether the entry does not exist or you cannot see it;
+- unexpected failures: a generic "internal error" message; details are only in the server log.
 
-Treat the message as instructions: fix the parameters and call again. Authentication failures are different: they are HTTP 401 responses on the transport.
+Treat the message as instructions: fix the parameters and call again. Authentication failures are different: they are HTTP 401 responses on the transport. Request bodies are capped at about twice `MEMI_MAX_UPLOAD_MB` plus 1 MB.
 
 ## Tips for agents
 

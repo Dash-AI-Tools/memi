@@ -19,8 +19,8 @@ Memi gives all of them one shared place to remember things:
 
 - Typed memories. Built in: note, event, reminder, task, goal, expense, debt. Add your own types with typed fields (text, number, money, date, datetime, boolean, select, multiselect, person, url).
 - Personal and shared collections. Everyone gets a private collection; create shared ones (for example "Casa") and invite people as owner, editor or viewer through invite links.
-- MCP server at `/mcp` with personal API tokens (read or write scope). Works with Claude Code, Claude Desktop, Cursor and any MCP client that supports Streamable HTTP.
-- JSON REST API at `/api/v1` for scripts, phone shortcuts and automations.
+- MCP server at `/mcp` (14 tools, stateless Streamable HTTP) with personal API tokens (read or write scope). Works with Claude Code, Claude Desktop, Cursor and any MCP client that supports Streamable HTTP.
+- JSON REST API at `/api/v1` for scripts, phone shortcuts and automations: entries, attachments and aggregation.
 - Dashboards with list, table, metric and breakdown views, saved filters and a dashboard-wide filter bar. A starter "Overview" dashboard is created for every collection.
 - Attachments (receipts, photos, PDFs) stored in PostgreSQL, so one database backup captures everything.
 - Full-text search plus structured filters (type, tags, author, date ranges, field conditions) and aggregation (count, sum, avg, min, max, grouped).
@@ -106,7 +106,7 @@ Use that command as the server command in the client's config.
 - "Mark the car insurance reminder as done."
 - "Luis owes me 20 for the concert tickets. Note it as a debt."
 
-The server tells agents to call `whoami` and `list_types` first, so they pick the right type and fields on their own. See [docs/mcp.md](docs/mcp.md) for the full tool reference.
+The server instructions tell agents to call `whoami` and `list_types` first, so they pick the right type and fields on their own. See [docs/mcp.md](docs/mcp.md) for the full tool reference.
 
 ## Household walkthrough
 
@@ -164,7 +164,7 @@ curl -X POST http://localhost:8080/api/v1/entries \
   -d '{"type":"note","title":"Wifi password changed"}'
 ```
 
-See [docs/api.md](docs/api.md) for every endpoint.
+See [docs/api.md](docs/api.md) for every endpoint, the error format (`{"error": {"code", "message", "details"}}`) and status codes.
 
 ## Development
 
