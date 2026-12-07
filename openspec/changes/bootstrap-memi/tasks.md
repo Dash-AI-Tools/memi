@@ -2,17 +2,17 @@
 
 ## 1. Scaffolding and platform
 
-- [ ] 1.1 Create Go module `github.com/Dash-AI-Tools/memi` (go 1.26 directive), repo layout from design D1, `.gitignore`, `Makefile` (build, run, test-db, test, lint) and add pgx, MCP go-sdk and x/crypto; verify `go build ./...` succeeds
-- [ ] 1.2 Implement `internal/config` with all variables from the deployment spec and validation errors naming the variable; verify unit tests for defaults, invalid values and missing `DATABASE_URL`
-- [ ] 1.3 Implement `internal/db` pool + embedded migrations runner with advisory lock and per-file transactions, and `0001_init.sql` per design D3; verify a test that migrates a fresh database twice (idempotent) and that concurrent `Migrate` calls do not fail
-- [ ] 1.4 Implement test DB helper (`MEMI_TEST_DATABASE_URL`, per-package database create/drop, skip when unset); verify `make test-db && make test` runs and passes
+- [x] 1.1 Create Go module `github.com/Dash-AI-Tools/memi` (go 1.26 directive), repo layout from design D1, `.gitignore`, `Makefile` (build, run, test-db, test, lint) and add pgx, MCP go-sdk and x/crypto; verify `go build ./...` succeeds
+- [x] 1.2 Implement `internal/config` with all variables from the deployment spec and validation errors naming the variable; verify unit tests for defaults, invalid values and missing `DATABASE_URL`
+- [x] 1.3 Implement `internal/db` pool + embedded migrations runner with advisory lock and per-file transactions, and `0001_init.sql` per design D3; verify a test that migrates a fresh database twice (idempotent) and that concurrent `Migrate` calls do not fail
+- [x] 1.4 Implement test DB helper (`MEMI_TEST_DATABASE_URL`, per-package database create/drop, skip when unset); verify `make test-db && make test` runs and passes
 
 ## 2. Identity and collections (core)
 
-- [ ] 2.1 Implement `core.Error`, `Actor`, `Service`, UUID validation helpers; verify unit tests for error kinds and malformed ids mapping to NotFound
-- [ ] 2.2 Implement registration (transaction: user, personal collection, owner membership, seeded types and Overview dashboard), login with bcrypt, sessions (create/lookup/delete/expire), change name/password (ending other sessions); verify integration tests for each identity-auth scenario that core owns (duplicate email any case, weak password, wrong credentials, logout invalidation, password change)
-- [ ] 2.3 Implement API tokens (create with `memi_` secret shown once, list, revoke, authenticate by hash, throttled last_used_at, read scope enforcement on writes); verify tests for valid/revoked/malformed tokens and read-only write refusal
-- [ ] 2.4 Implement collections (create shared with unique slug, tz/currency defaults, settings update, delete shared, personal protections), membership roles (change role, remove, leave, last-owner protection), invites (create/list/revoke/accept, 7-day expiry, single use, not for personal), default collection resolution by id/slug/name; verify tests for every collections spec scenario including non-member NotFound
+- [x] 2.1 Implement `core.Error`, `Actor`, `Service`, UUID validation helpers; verify unit tests for error kinds and malformed ids mapping to NotFound
+- [x] 2.2 Implement registration (transaction: user, personal collection, owner membership, seeded types and Overview dashboard), login with bcrypt, sessions (create/lookup/delete/expire), change name/password (ending other sessions); verify integration tests for each identity-auth scenario that core owns (duplicate email any case, weak password, wrong credentials, logout invalidation, password change)
+- [x] 2.3 Implement API tokens (create with `memi_` secret shown once, list, revoke, authenticate by hash, throttled last_used_at, read scope enforcement on writes); verify tests for valid/revoked/malformed tokens and read-only write refusal
+- [x] 2.4 Implement collections (create shared with unique slug, tz/currency defaults, settings update, delete shared, personal protections), membership roles (change role, remove, leave, last-owner protection), invites (create/list/revoke/accept, 7-day expiry, single use, not for personal), default collection resolution by id/slug/name; verify tests for every collections spec scenario including non-member NotFound
 
 ## 3. Types, entries, search, aggregation, attachments, dashboards (core)
 
@@ -26,7 +26,7 @@
 
 ## 4. Agent and API adapters
 
-- [ ] 4.1 Implement `internal/server` (mux, request logging, panic recovery, security headers, `/healthz` 200/503, bearer-token middleware resolving `core.Actor`, graceful shutdown) and `cmd/memi` subcommands `serve`, `migrate`, `healthcheck`, `version`; verify `go run ./cmd/memi` serves `/healthz` against the test DB and `memi healthcheck` exits 0/1 appropriately
+- [x] 4.1 Implement `internal/server` (mux, request logging, panic recovery, security headers, `/healthz` 200/503, bearer-token middleware resolving `core.Actor`, graceful shutdown) and `cmd/memi` subcommands `serve`, `migrate`, `healthcheck`, `version`; verify `go run ./cmd/memi` serves `/healthz` against the test DB and `memi healthcheck` exits 0/1 appropriately
 - [ ] 4.2 Implement `internal/mcpserver` with instructions and every tool in the agent-mcp spec (typed inputs with jsonschema descriptions, structured output + text, core errors as isError results); verify httptest tests using the go-sdk client with a bearer header: 401 without token, whoami, list_types, remember, search, update_entry, aggregate, attach_file, get_dashboard, save_type, read-only token refusal, unknown type error listing keys
 - [ ] 4.3 Implement `internal/httpapi` endpoints and JSON error shape from the rest-api spec; verify httptest tests for create (201), validation (422 with field details), no token (401), list with query params, attachment upload/download, aggregate
 
