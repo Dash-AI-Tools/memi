@@ -17,6 +17,10 @@ type Filter struct {
 	Sort       string   `json:"sort,omitempty"`
 	Limit      int      `json:"limit,omitempty"`
 	Offset     int      `json:"offset,omitempty"`
+
+	// andQueries are extra text queries that must also match (used by
+	// dashboard-wide overrides); not part of the JSON model.
+	andQueries []string
 }
 
 // Where is one condition on a type field: {"field":"done","op":"neq","value":true}.
