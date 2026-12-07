@@ -1,0 +1,87 @@
+{{define "layout"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0f5f5c">
+<title>{{if .Landing}}{{.Title}}{{else if .Title}}{{.Title}} · Memi{{else}}Memi{{end}}</title>
+<link rel="icon" href="{{asset "logo.svg"}}" type="image/svg+xml">
+<link rel="stylesheet" href="{{asset "app.css"}}">
+<script src="{{asset "app.js"}}" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+{{if .Shell}}{{template "shellHeader" .}}{{else}}{{template "publicHeader" .}}{{end}}
+<main id="main">
+{{with .Flash}}<div class="container flash-wrap"><div class="flash flash-{{.Kind}}" role="{{if eq .Kind "error"}}alert{{else}}status{{end}}">{{.Text}}</div></div>{{end}}
+{{template "content" .}}
+</main>
+{{if not .Shell}}{{template "siteFooter" .}}{{end}}
+</body>
+</html>{{end}}
+
+{{define "publicHeader"}}
+<header class="site-head">
+  <div class="container">
+    <a class="brand" href="/"><img src="{{asset "logo.svg"}}" alt="" width="28" height="28"><span>Memi</span></a>
+    {{if .Landing}}<nav class="site-nav" aria-label="Sections">
+      <a href="/#how">How it works</a><a href="/#features">Features</a><a href="/#self-host">Self-host</a>
+    </nav>{{end}}
+    <div class="site-actions">
+      {{if .User}}<a class="btn btn-primary btn-sm" href="/app">Open app</a>
+      {{else}}<a class="btn btn-ghost btn-sm" href="/login">Sign in</a>{{if .SignupOpen}}<a class="btn btn-primary btn-sm" href="/signup">Sign up</a>{{end}}{{end}}
+    </div>
+  </div>
+</header>
+{{end}}
+
+{{define "siteFooter"}}
+<footer class="site-foot">
+  <div class="container">
+    <div>Memi, open source under the MIT license.</div>
+    <nav aria-label="Footer">
+      <a href="https://github.com/Dash-AI-Tools/memi">GitHub</a>
+      <a href="/#self-host">Self-host</a>
+      {{if .User}}<a href="/app">Open app</a>{{else}}<a href="/login">Sign in</a>{{end}}
+    </nav>
+  </div>
+</footer>
+{{end}}
+
+{{define "shellHeader"}}
+<header class="topbar">
+  <div class="container topbar-in">
+    <a class="brand" href="/app"><img src="{{asset "logo.svg"}}" alt="" width="28" height="28"><span>Memi</span></a>
+    <details class="menu switcher">
+      <summary aria-label="Switch collection"><span class="trunc">{{if .Collection}}{{.Collection.Name}}{{else}}Collections{{end}}</span></summary>
+      <div class="menu-panel">
+        <div class="menu-label">Your collections</div>
+        {{range .Collections}}<a href="{{collURL .}}"{{if and $.Collection (eq $.Collection.ID .ID)}} aria-current="true"{{end}}>{{.Name}}{{if .IsPersonal}} <span class="muted small">(personal)</span>{{end}}</a>
+        {{end}}
+        <hr>
+        <a href="/app/collections/new">+ New shared collection</a>
+      </div>
+    </details>
+    <span class="spacer"></span>
+    {{with .User}}<details class="menu menu-right">
+      <summary aria-label="Account menu"><span class="trunc">{{.Name}}</span></summary>
+      <div class="menu-panel">
+        <div class="menu-label">{{.Email}}</div>
+        <a href="/app/tokens">API tokens</a>
+        <a href="/app/account">Account</a>
+        <hr>
+        <form method="post" action="/logout"><button type="submit">Sign out</button></form>
+      </div>
+    </details>{{end}}
+  </div>
+  {{if .Collection}}<nav class="tabs" aria-label="Collection">
+    <div class="container tabs-in">
+      <a href="{{collURL .Collection}}"{{if eq .Nav "feed"}} aria-current="page"{{end}}>Feed</a>
+      <a href="{{collURL .Collection "dashboards"}}"{{if eq .Nav "dashboards"}} aria-current="page"{{end}}>Dashboards</a>
+      <a href="{{collURL .Collection "types"}}"{{if eq .Nav "types"}} aria-current="page"{{end}}>Types</a>
+      <a href="{{collURL .Collection "settings"}}"{{if eq .Nav "settings"}} aria-current="page"{{end}}>Settings</a>
+    </div>
+  </nav>{{end}}
+</header>
+{{end}}

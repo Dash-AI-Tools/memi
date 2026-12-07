@@ -1,0 +1,111 @@
+{{define "content"}}
+<div class="container page">
+  <div class="page-head">
+    <div><h1>Settings</h1><p class="muted">{{.Collection.Name}}{{if .Collection.IsPersonal}} · personal, private to you{{end}}</p></div>
+  </div>
+
+  <div class="stack-lg">
+  {{if .IsOwner}}
+  <section class="card" aria-labelledby="h-general">
+    <h2 id="h-general">General</h2>
+    <form method="post" action="{{collURL .Collection "settings"}}" novalidate>
+      {{template "formmsg" .Form}}
+      {{template "field" (dict "F" .Form "Name" "name" "Label" "Name" "Required" true "Max" 100)}}
+      {{template "textarea" (dict "F" .Form "Name" "description" "Label" "Description" "Optional" true "Max" 1000)}}
+      <div class="field-row">
+        {{template "select" (dict "F" .Form "Name" "timezone" "Label" "Timezone" "Options" .Zones "Hint" "Dates and relative ranges such as \"this week\" follow this zone.")}}
+        {{template "field" (dict "F" .Form "Name" "currency" "Label" "Currency" "Max" 3 "Hint" "ISO code, e.g. EUR, USD, MXN.")}}
+      </div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">Save settings</button></div>
+    </form>
+  </section>
+  {{else}}
+  <section class="card" aria-labelledby="h-general">
+    <h2 id="h-general">About this collection</h2>
+    <dl class="stack">
+      {{with .Collection.Description}}<div><dt class="muted small">Description</dt><dd style="margin:0">{{.}}</dd></div>{{end}}
+      <div><dt class="muted small">Timezone and currency</dt><dd style="margin:0">{{.Collection.Timezone}} · {{.Collection.Currency}}</dd></div>
+      <div><dt class="muted small">Your role</dt><dd style="margin:0"><span class="badge badge-teal">{{.Collection.Role}}</span></dd></div>
+    </dl>
+    <p class="muted small">Only owners can change settings.</p>
+  </section>
+  {{end}}
+
+  <section class="card" aria-labelledby="h-members">
+    <h2 id="h-members">Members <span class="muted small">({{len .Members}})</span></h2>
+    <ul class="rows">
+    {{range .Members}}
+      <li>
+        <div class="grow"><span class="title">{{.Name}}</span>{{if eq .UserID $.User.ID}} <span class="badge">you</span>{{end}}<br><span class="muted small">{{.Email}} · joined {{date .JoinedAt}}</span></div>
+        {{if and $.IsOwner (not $.Collection.IsPersonal)}}
+          <form method="post" action="{{collURL $.Collection "members" .UserID "role"}}" class="cluster">
+            <label class="sr-only" for="role-{{.UserID}}">Role of {{.Name}}</label>
+            <select class="select" id="role-{{.UserID}}" name="role" style="width:auto;min-height:2.2rem">
+              <option value="owner"{{if eq (role .Role) "owner"}} selected{{end}}>Owner</option>
+              <option value="editor"{{if eq (role .Role) "editor"}} selected{{end}}>Editor</option>
+              <option value="viewer"{{if eq (role .Role) "viewer"}} selected{{end}}>Viewer</option>
+            </select>
+            <button class="btn btn-sm" type="submit">Change role</button>
+          </form>
+          {{if ne .UserID $.User.ID}}<form method="post" action="{{collURL $.Collection "members" .UserID "remove"}}" data-confirm="Remove {{.Name}} from this collection?">
+            <button class="btn btn-sm btn-danger" type="submit">Remove</button></form>{{end}}
+        {{else}}<span class="badge{{if eq (role .Role) "owner"}} badge-teal{{end}}">{{.Role}}</span>{{end}}
+      </li>
+    {{end}}
+    </ul>
+  </section>
+
+  {{if and .IsOwner (not .Collection.IsPersonal)}}
+  <section class="card" aria-labelledby="h-invite">
+    <h2 id="h-invite">Invite people</h2>
+    {{with .NewInvite}}
+      <div class="notice notice-ok" role="status">
+        <p><strong>Invite link created ({{.Role}}).</strong> Copy it now: for security it is not shown again. It works once and expires {{date .Expires}}.</p>
+        <div class="snippet"><pre id="invite-link" tabindex="0">{{.URL}}</pre><button type="button" class="btn btn-sm" data-copy="#invite-link">Copy</button></div>
+      </div>
+    {{end}}
+    <form method="post" action="{{collURL .Collection "invites"}}">
+      <div class="field-inline">
+        <div class="field">
+          <label for="invite-role">Role for the new member</label>
+          <select class="select" id="invite-role" name="role">
+            <option value="editor" selected>Editor: can add and change memories</option>
+            <option value="viewer">Viewer: read only</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" type="submit">Create invite link</button>
+      </div>
+    </form>
+    <h3 style="margin-top:1.5rem">Pending invites</h3>
+    {{if .Invites}}
+    <ul class="rows">
+      {{range .Invites}}<li>
+        <div class="grow"><span class="badge badge-teal">{{.Role}}</span> <span class="muted small">created {{ago .CreatedAt}} · expires {{date .ExpiresAt}}</span></div>
+        <form method="post" action="{{collURL $.Collection "invites" .ID "revoke"}}" data-confirm="Revoke this invite link?"><button class="btn btn-sm btn-danger" type="submit">Revoke</button></form>
+      </li>{{end}}
+    </ul>
+    {{else}}<p class="muted">No pending invites.</p>{{end}}
+  </section>
+  {{end}}
+
+  {{if not .Collection.IsPersonal}}
+  <section class="card" aria-labelledby="h-danger">
+    <h2 id="h-danger">Leave or delete</h2>
+    <form method="post" action="{{collURL .Collection "leave"}}" data-confirm="Leave {{.Collection.Name}}?" class="stack">
+      <p class="muted">Leaving removes your access. Entries you wrote stay in the collection.{{if .IsOwner}} The last owner cannot leave; promote someone else first.{{end}}</p>
+      <button class="btn btn-danger" type="submit">Leave collection</button>
+    </form>
+    {{if .IsOwner}}
+    <hr>
+    <form method="post" action="{{collURL .Collection "delete"}}" novalidate>
+      {{template "formmsg" .DeleteForm}}
+      <p class="muted">Deleting permanently removes this collection with all its entries, types, dashboards and attachments for every member.</p>
+      {{template "field" (dict "F" .DeleteForm "Name" "confirm" "Label" "Type the collection name to confirm" "Placeholder" .Collection.Name "Auto" "off" "Required" true)}}
+      <button class="btn btn-danger" type="submit">Delete collection</button>
+    </form>
+    {{end}}
+  </section>
+  {{end}}
+  </div>
+</div>
+{{end}}

@@ -1,0 +1,28 @@
+{{define "content"}}
+<div class="auth">
+  <div class="card">
+    <h1>Create your account</h1>
+    {{if .Closed}}
+      <p class="sub">Signup is invite-only on this server.</p>
+      <div class="notice notice-info" role="status">
+        <strong>An invite is required.</strong>
+        {{if .InviteGiven}}That invite link is no longer valid. Ask the collection owner for a new one.{{else}}Ask a collection owner to send you an invite link, then open it to create your account.{{end}}
+      </div>
+      <p class="muted">Already have an account? <a href="/login">Sign in</a>.</p>
+    {{else}}
+      {{with .Preview}}<div class="notice notice-info" role="status">You were invited to join <strong>{{.CollectionName}}</strong> as {{.Role}}{{with .InvitedBy}} by {{.}}{{end}}. Create your account to join.</div>
+      {{else}}<p class="sub">Your own private memory, ready to share when you want to.</p>{{end}}
+      <form method="post" action="/signup" novalidate>
+        {{template "formmsg" .Form}}
+        <input type="hidden" name="invite" value="{{.Form.Val "invite"}}">
+        <input type="hidden" name="next" value="{{.Form.Val "next"}}">
+        {{template "field" (dict "F" .Form "Name" "name" "Label" "Your name" "Auto" "name" "Required" true "Autofocus" true "Max" 100)}}
+        {{template "field" (dict "F" .Form "Name" "email" "Label" "Email" "Type" "email" "Auto" "email" "Required" true)}}
+        {{template "field" (dict "F" .Form "Name" "password" "Label" "Password" "Type" "password" "Auto" "new-password" "Required" true "Min" 10 "Hint" "At least 10 characters.")}}
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Create account</button></div>
+      </form>
+    {{end}}
+  </div>
+  {{if not .Closed}}<p class="center muted" style="margin-top:1.2rem">Already have an account? <a href="/login">Sign in</a></p>{{end}}
+</div>
+{{end}}

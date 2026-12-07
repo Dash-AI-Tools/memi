@@ -1,0 +1,21 @@
+{{define "content"}}
+<div class="container container-narrow page">
+  <div class="page-head"><h1>New shared collection</h1></div>
+  <div class="card">
+    <p class="muted">A collection is a shared notebook, such as a household. Everyone you invite sees the same memories; you decide who can edit.</p>
+    <form method="post" action="/app/collections/new" novalidate>
+      {{template "formmsg" .Form}}
+      {{template "field" (dict "F" .Form "Name" "name" "Label" "Name" "Required" true "Autofocus" true "Max" 100 "Placeholder" "Casa")}}
+      {{template "textarea" (dict "F" .Form "Name" "description" "Label" "Description" "Optional" true "Max" 1000)}}
+      <div class="field-row">
+        {{template "select" (dict "F" .Form "Name" "timezone" "Label" "Timezone" "Options" .Zones "Hint" "Dates and relative ranges follow this zone.")}}
+        {{template "field" (dict "F" .Form "Name" "currency" "Label" "Currency" "Max" 3 "Hint" "ISO code, e.g. EUR, USD, MXN.")}}
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">Create collection</button>
+        <a class="btn btn-ghost" href="/app">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{{end}}

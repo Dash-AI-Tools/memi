@@ -1,0 +1,27 @@
+{{define "content"}}
+<div class="container page">
+  <div class="page-head">
+    <div>
+      <h1>{{.Collection.Name}}</h1>
+      <p class="muted">{{if .Collection.IsPersonal}}Personal and private{{else}}Shared collection{{end}} · you are {{if eq (role .Collection.Role) "owner"}}an owner{{else}}{{if eq (role .Collection.Role) "editor"}}an editor{{else}}a viewer{{end}}{{end}}{{with .Collection.Description}} · {{.}}{{end}}</p>
+    </div>
+    <span class="badge badge-teal">{{.Collection.Timezone}} · {{.Collection.Currency}}</span>
+  </div>
+
+  <div class="card stack">
+    <h2>Entries</h2>
+    <div class="empty">
+      <h3>Nothing remembered yet</h3>
+      <p>Connect an agent with an <a href="/app/tokens">API token</a> and ask it to remember something.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Members <span class="muted small">({{len .Members}})</span></h2>
+    <ul class="rows">
+      {{range .Members}}<li><div class="grow"><span class="title">{{.Name}}</span> <span class="muted small">{{.Email}}</span></div><span class="badge{{if eq (role .Role) "owner"}} badge-teal{{end}}">{{.Role}}</span></li>
+      {{end}}
+    </ul>
+  </div>
+</div>
+{{end}}

@@ -1,0 +1,59 @@
+{{define "content"}}
+<div class="container page">
+  <div class="page-head">
+    <div><h1>API tokens</h1><p class="muted">Tokens let your AI agents and scripts use your memory. Each acts as you.</p></div>
+  </div>
+
+  <div class="stack-lg">
+  {{with .New}}
+  <section class="card card-accent" aria-labelledby="h-new">
+    <h2 id="h-new">Token "{{.Name}}" created</h2>
+    <p><strong>Copy the secret now.</strong> It is shown only once and cannot be recovered; if you lose it, create a new token.</p>
+    <div class="snippet"><code class="secret" id="tok-secret">{{.Secret}}</code><button type="button" class="btn btn-sm" data-copy="#tok-secret" style="top:50%;transform:translateY(-50%)">Copy</button></div>
+
+    <h3>Connect Claude Code</h3>
+    {{template "copybox" (dict "ID" "snip-claude" "Text" .ClaudeCode)}}
+    <h3>Any MCP client (JSON config)</h3>
+    {{template "copybox" (dict "ID" "snip-json" "Text" .MCPJSON)}}
+    <h3>REST API (curl)</h3>
+    {{template "copybox" (dict "ID" "snip-curl" "Text" .Curl)}}
+  </section>
+  {{end}}
+
+  <section class="card" aria-labelledby="h-create">
+    <h2 id="h-create">Create a token</h2>
+    <form method="post" action="/app/tokens" novalidate>
+      {{template "formmsg" .Form}}
+      {{template "field" (dict "F" .Form "Name" "name" "Label" "Name" "Required" true "Max" 100 "Placeholder" "Claude on laptop" "Hint" "Shown on the entries this token creates, e.g. \"Claude on laptop\".")}}
+      <div class="field-row">
+        <div class="field{{if .Form.Err "scope"}} has-error{{end}}">
+          <label for="f-scope">Permission</label>
+          <select class="select" id="f-scope" name="scope">
+            <option value="write"{{if ne (.Form.Val "scope") "read"}} selected{{end}}>Read and write</option>
+            <option value="read"{{if eq (.Form.Val "scope") "read"}} selected{{end}}>Read only</option>
+          </select>
+          {{if .Form.Err "scope"}}<div class="field-error">{{upperFirst (.Form.Err "scope")}}</div>{{end}}
+        </div>
+        {{template "select" (dict "F" .Form "Name" "default_collection" "Label" "Default collection" "Options" .CollectionOptions "Hint" "Where the agent saves memories when it does not name a collection.")}}
+      </div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">Create token</button></div>
+    </form>
+  </section>
+
+  <section class="card" aria-labelledby="h-list">
+    <h2 id="h-list">Your tokens</h2>
+    {{if .Tokens}}
+    <ul class="rows">
+      {{range .Tokens}}<li>
+        <div class="grow">
+          <span class="title">{{.Name}}</span> <span class="badge{{if eq .Scope "write"}} badge-teal{{end}}">{{.Scope}}</span><br>
+          <span class="muted small"><code>{{.Prefix}}…</code> · created {{date .CreatedAt}} · {{if .LastUsedAt}}last used {{ago .LastUsedAt}}{{else}}never used{{end}}{{with .DefaultCollectionID}} · saves to {{index $.CollectionNames .}}{{end}}</span>
+        </div>
+        <form method="post" action="/app/tokens/{{.ID}}/revoke" data-confirm="Revoke {{.Name}}? Agents using it will lose access."><button class="btn btn-sm btn-danger" type="submit">Revoke</button></form>
+      </li>{{end}}
+    </ul>
+    {{else}}<div class="empty"><h3>No tokens yet</h3><p>Create one above to connect your first agent.</p></div>{{end}}
+  </section>
+  </div>
+</div>
+{{end}}

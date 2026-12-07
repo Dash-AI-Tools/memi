@@ -1,0 +1,35 @@
+{{/* Shared form components. Pass a dict: "F" (the *Form), "Name", "Label", and
+optionally "Type", "Auto", "Required", "Hint", "Min", "Max", "Placeholder",
+"Optional", "Autofocus", "Options" (for select), "Rows" (textarea). */}}
+
+{{define "formmsg"}}{{if .Message}}<div class="alert" role="alert" tabindex="-1" id="form-error">{{.Message}}</div>{{end}}{{end}}
+
+{{define "fielddesc"}}{{if or .Hint (.F.Err .Name)}} aria-describedby="{{if .Hint}}h-{{.Name}}{{end}}{{if and .Hint (.F.Err .Name)}} {{end}}{{if .F.Err .Name}}e-{{.Name}}{{end}}"{{end}}{{if .F.Err .Name}} aria-invalid="true"{{end}}{{end}}
+
+{{define "fieldnote"}}{{if .Hint}}<div class="hint" id="h-{{.Name}}">{{.Hint}}</div>{{end}}{{if .F.Err .Name}}<div class="field-error" id="e-{{.Name}}">{{fieldMsg .Label (.F.Err .Name)}}</div>{{end}}{{end}}
+
+{{define "field"}}<div class="field{{if .F.Err .Name}} has-error{{end}}">
+  <label for="f-{{.Name}}">{{.Label}}{{if .Optional}} <span class="muted small">(optional)</span>{{end}}</label>
+  <input class="input" id="f-{{.Name}}" name="{{.Name}}" type="{{if .Type}}{{.Type}}{{else}}text{{end}}"{{if ne .Type "password"}} value="{{.F.Val .Name}}"{{end}}{{if .Auto}} autocomplete="{{.Auto}}"{{end}}{{if .Required}} required{{end}}{{if .Min}} minlength="{{.Min}}"{{end}}{{if .Max}} maxlength="{{.Max}}"{{end}}{{if .Placeholder}} placeholder="{{.Placeholder}}"{{end}}{{if .Autofocus}} autofocus{{end}}{{template "fielddesc" .}}>
+  {{template "fieldnote" .}}
+</div>{{end}}
+
+{{define "textarea"}}<div class="field{{if .F.Err .Name}} has-error{{end}}">
+  <label for="f-{{.Name}}">{{.Label}}{{if .Optional}} <span class="muted small">(optional)</span>{{end}}</label>
+  <textarea class="textarea" id="f-{{.Name}}" name="{{.Name}}" rows="{{if .Rows}}{{.Rows}}{{else}}3{{end}}"{{if .Max}} maxlength="{{.Max}}"{{end}}{{template "fielddesc" .}}>{{.F.Val .Name}}</textarea>
+  {{template "fieldnote" .}}
+</div>{{end}}
+
+{{define "select"}}<div class="field{{if .F.Err .Name}} has-error{{end}}">
+  <label for="f-{{.Name}}">{{.Label}}{{if .Optional}} <span class="muted small">(optional)</span>{{end}}</label>
+  <select class="select" id="f-{{.Name}}" name="{{.Name}}"{{template "fielddesc" .}}>
+    {{$cur := .F.Val .Name}}{{range .Options}}<option value="{{.Value}}"{{if eq .Value $cur}} selected{{end}}>{{.Label}}</option>
+    {{end}}
+  </select>
+  {{template "fieldnote" .}}
+</div>{{end}}
+
+{{define "copybox"}}<div class="snippet">
+  <pre id="{{.ID}}" tabindex="0">{{.Text}}</pre>
+  <button type="button" class="btn btn-sm" data-copy="#{{.ID}}">Copy</button>
+</div>{{end}}

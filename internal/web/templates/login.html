@@ -1,0 +1,17 @@
+{{define "content"}}
+<div class="auth">
+  <div class="card">
+    <h1>Sign in</h1>
+    <p class="sub">Welcome back to your memory.</p>
+    <form method="post" action="/login" novalidate>
+      {{template "formmsg" .Form}}
+      <input type="hidden" name="next" value="{{.Form.Val "next"}}">
+      {{template "field" (dict "F" .Form "Name" "email" "Label" "Email" "Type" "email" "Auto" "email" "Required" true "Autofocus" true)}}
+      {{template "field" (dict "F" .Form "Name" "password" "Label" "Password" "Type" "password" "Auto" "current-password" "Required" true)}}
+      <div class="form-actions"><button class="btn btn-primary" type="submit">Sign in</button></div>
+    </form>
+  </div>
+  {{if .SignupOpen}}<p class="center muted" style="margin-top:1.2rem">New here? <a href="{{.SignupURL}}">Create an account</a></p>
+  {{else}}<p class="center muted" style="margin-top:1.2rem">Have an invite link? <a href="{{.SignupURL}}">Create your account</a></p>{{end}}
+</div>
+{{end}}

@@ -24,6 +24,7 @@ import (
 	"github.com/Dash-AI-Tools/memi/internal/core"
 	"github.com/Dash-AI-Tools/memi/internal/db"
 	"github.com/Dash-AI-Tools/memi/internal/server"
+	"github.com/Dash-AI-Tools/memi/internal/web"
 )
 
 // version is set at build time: -ldflags "-X main.version=1.2.3".
@@ -107,8 +108,8 @@ func serve() error {
 		BaseURL:         cfg.BaseURL,
 		AllowSignup:     cfg.AllowSignup,
 	})
-	// Adapters (MCP, REST API, web) are wired in here as they are implemented.
-	srv := server.New(cfg, svc, server.Handlers{})
+	// Adapters (MCP, REST API) are wired in here as they are implemented.
+	srv := server.New(cfg, svc, server.Handlers{Web: web.New(cfg, svc)})
 	slog.Info("memi starting", "version", version)
 	return srv.ListenAndServe(ctx)
 }

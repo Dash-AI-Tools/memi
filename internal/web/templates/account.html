@@ -1,0 +1,26 @@
+{{define "content"}}
+<div class="container container-narrow page">
+  <div class="page-head"><div><h1>Account</h1><p class="muted">{{.User.Email}}</p></div></div>
+  <div class="card">
+    <h2>Your name</h2>
+    <form method="post" action="/app/account/name" novalidate>
+      {{template "formmsg" .Form}}
+      {{template "field" (dict "F" .Form "Name" "name" "Label" "Display name" "Auto" "name" "Required" true "Max" 100 "Hint" "Shown next to the entries you and your agents create.")}}
+      <div class="form-actions"><button class="btn btn-primary" type="submit">Save name</button></div>
+    </form>
+  </div>
+  <div class="card">
+    <h2>Change password</h2>
+    <form method="post" action="/app/account/password" novalidate>
+      {{template "formmsg" .PasswordForm}}
+      {{template "field" (dict "F" .PasswordForm "Name" "current_password" "Label" "Current password" "Type" "password" "Auto" "current-password" "Required" true)}}
+      {{template "field" (dict "F" .PasswordForm "Name" "new_password" "Label" "New password" "Type" "password" "Auto" "new-password" "Required" true "Min" 10 "Hint" "At least 10 characters. Other devices are signed out; this one stays signed in.")}}
+      <div class="form-actions"><button class="btn btn-primary" type="submit">Change password</button></div>
+    </form>
+  </div>
+  <div class="card">
+    <h2>Sign out</h2>
+    <form method="post" action="/logout"><button class="btn" type="submit">Sign out of this device</button></form>
+  </div>
+</div>
+{{end}}

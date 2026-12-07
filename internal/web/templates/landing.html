@@ -1,0 +1,89 @@
+{{define "content"}}
+<section class="hero">
+  <div class="container hero-grid">
+    <div>
+      <span class="eyebrow">Open source · self-hosted · MIT</span>
+      <h1>A shared memory for your <em>AI agents</em></h1>
+      <p class="lead">Memi gives Claude and any MCP-capable agent a place to remember things: expenses, debts, reminders, events, goals and notes. Keep it personal, or share it with your household so everyone's agents read and write the same notebook.</p>
+      <div class="cluster">
+        {{if .User}}<a class="btn btn-primary btn-lg" href="/app">Open app</a>
+        {{else}}{{if .SignupOpen}}<a class="btn btn-primary btn-lg" href="/signup">Create your memory</a>{{end}}<a class="btn btn-lg" href="/login">Sign in</a>{{end}}
+        <a class="btn btn-ghost btn-lg" href="#how">How it works</a>
+      </div>
+    </div>
+    <div class="notebook" aria-label="Example of a shared household memory">
+      <div class="nb-head"><span aria-hidden="true">📒</span> Casa <span class="badge badge-teal" style="margin-left:auto">shared · 2 people</span></div>
+      <div class="bubble"><b>Ana to Claude</b>We spent 40 on dinner, split it with Luis.</div>
+      <div class="bubble agent"><b>Claude</b>Saved the expense. Luis owes you 20.00.</div>
+      <div class="nb-entry"><span class="ico" aria-hidden="true">💸</span><div class="grow">Dinner out<small>dining · Ana via Claude on laptop</small></div><span class="amt">40.00 EUR</span></div>
+      <div class="nb-entry"><span class="ico" aria-hidden="true">🔔</span><div class="grow">Renew car insurance<small>due 14 Mar · Luis</small></div><span class="badge badge-warn">in 6 days</span></div>
+      <div class="nb-entry"><span class="ico" aria-hidden="true">🎯</span><div class="grow">Summer trip fund<small>1,200 of 3,000 EUR</small><div class="bar-track nb-bar"><div class="bar-fill" style="width:40%"></div></div></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="how">
+  <div class="container">
+    <div class="section-head">
+      <h2>Up and running in three steps</h2>
+      <p class="muted">No SaaS account, no data leaving your server. Your agents talk to Memi over the Model Context Protocol.</p>
+    </div>
+    <ol class="steps">
+      <li><h3>Self-host it</h3><p class="muted">One Docker Compose file starts Memi and PostgreSQL. Put it behind your own domain.</p></li>
+      <li><h3>Create a token</h3><p class="muted">Sign up, open <strong>API tokens</strong>, and create one per agent. Choose read-only or read and write.</p></li>
+      <li><h3>Connect your agent</h3><p class="muted">Add Memi as an MCP server. Your agent can now remember, search and summarize.</p></li>
+    </ol>
+    <div class="connect">
+      <p class="label">Connect Claude Code</p>
+      {{template "copybox" (dict "ID" "snip-connect" "Text" .ClaudeCmd)}}
+      <p class="muted small">Other MCP clients (Claude Desktop, Cursor, and more) take the same URL and header; the app shows a ready-made JSON config when you create a token.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="use-cases">
+  <div class="container">
+    <div class="section-head"><h2>Made for how households actually work</h2></div>
+    <div class="grid-2">
+      <div class="usecase"><h3>A couple managing a household</h3><p>Ana tells her agent about the groceries; Luis asks his who owes what this month. Expenses, debts, reminders, events and goals live in one shared collection, with each entry showing who and which agent wrote it.</p>
+        <div class="chips" aria-label="Examples"><span class="chip">Expenses</span><span class="chip">Debts</span><span class="chip">Reminders</span><span class="chip">Events</span><span class="chip">Goals</span><span class="chip">Notes</span></div></div>
+      <div class="usecase"><h3>Solo memory that follows you</h3><p>Your own private collection remembers decisions, preferences and facts across every conversation and every tool. Ask "what did I decide about the car?" and any connected agent can answer.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="features">
+  <div class="container">
+    <div class="section-head"><h2>Everything a memory needs, nothing it doesn't</h2></div>
+    <div class="grid-3">
+      <div class="feature"><h3><span class="fi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h6"/></svg></span>Typed, customizable memories</h3><p>Expenses, reminders and notes come built in. Add your own types with fields like money, date, person and select.</p></div>
+      <div class="feature"><h3><span class="fi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c1.7.8 2.9 2.4 3.5 5.2"/></svg></span>Collections and roles</h3><p>Keep a private collection and share others by invite link. Owners, editors and viewers decide who can change what.</p></div>
+      <div class="feature"><h3><span class="fi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></span>Dashboards</h3><p>Totals, breakdowns and upcoming lists, computed on the server and shown without any chart library.</p></div>
+      <div class="feature"><h3><span class="fi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 11.5-8.6 8.6a5 5 0 0 1-7-7l9-9a3.3 3.3 0 0 1 4.7 4.7l-9 9a1.7 1.7 0 0 1-2.4-2.4l8.3-8.3"/></svg></span>Attachments</h3><p>Keep the receipt or the PDF next to the entry it belongs to, stored in your own database.</p></div>
+      <div class="feature"><h3><span class="fi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 8-5 4 5 4M16 8l5 4-5 4M14 5l-4 14"/></svg></span>MCP and REST API</h3><p>Agents connect over MCP; scripts and automations use the same data through a plain JSON API.</p></div>
+      <div class="feature"><h3><span class="fi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.2 8 8 9 4.8-1 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span>Open source, yours</h3><p>MIT licensed Go and PostgreSQL. Your data stays on your server and tokens can be revoked any time.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="self-host">
+  <div class="container">
+    <div class="section-head">
+      <h2>Self-host in a few minutes</h2>
+      <p class="muted">Memi is a single container plus PostgreSQL.</p>
+    </div>
+    <div class="grid-2">
+      <div>
+        <h3>Docker Compose</h3>
+        {{template "copybox" (dict "ID" "snip-compose" "Text" "git clone https://github.com/Dash-AI-Tools/memi && cd memi\ncp .env.example .env   # set POSTGRES_PASSWORD and MEMI_BASE_URL\ndocker compose up -d --build")}}
+      </div>
+      <div>
+        <h3>Dokploy</h3>
+        <p class="muted">Create a <strong>Compose</strong> service from the GitHub repository <code>Dash-AI-Tools/memi</code>, set <code>POSTGRES_PASSWORD</code> and <code>MEMI_BASE_URL</code> (your public https URL) in its environment, attach your domain to the <code>memi</code> service on port 8080, and deploy.</p>
+        {{template "copybox" (dict "ID" "snip-dokploy" "Text" "POSTGRES_PASSWORD=<long random string>\nMEMI_BASE_URL=https://memi.example.com")}}
+      </div>
+    </div>
+    <p class="muted">Then open your URL, {{if .SignupOpen}}<a href="/signup">create the first account</a>{{else}}create the first account{{end}}, and set <code>MEMI_ALLOW_SIGNUP=false</code> once everyone is in; people can still join through invite links.</p>
+  </div>
+</section>
+{{end}}
