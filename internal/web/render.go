@@ -43,6 +43,7 @@ func (a *App) funcs() template.FuncMap {
 			return m
 		},
 		"upperFirst": upperFirst,
+		"lower":      strings.ToLower,
 		"fieldMsg": func(label, msg string) string {
 			for _, p := range []string{"is ", "must ", "does ", "cannot ", "needs "} {
 				if strings.HasPrefix(msg, p) && label != "" {

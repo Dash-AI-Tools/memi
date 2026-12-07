@@ -1,0 +1,13 @@
+{{/* Shared entry display bits. */}}
+
+{{define "fieldvalue"}}{{if .Items}}{{range .Items}}<span class="badge">{{.}}</span> {{end}}{{else if .Href}}<a href="{{.Href}}">{{.Text}}</a>{{else if .Link}}<a href="{{.Link}}" rel="noopener noreferrer nofollow" target="_blank">{{.Text}}</a>{{else}}{{.Text}}{{end}}{{end}}
+
+{{define "entryrow"}}<li class="entry">
+  <span class="entry-ico" aria-hidden="true">{{if .Icon}}{{.Icon}}{{else}}•{{end}}</span>
+  <div class="entry-main">
+    <div class="entry-top"><a class="entry-title" href="{{.Href}}">{{.Title}}</a></div>
+    <div class="entry-meta"><span class="badge">{{.TypeName}}</span> <span>{{.Date}}</span>{{range .Fields}} <span class="kv-inline"><span class="muted">{{.Label}}:</span> {{template "fieldvalue" .}}</span>{{end}}</div>
+    {{if .Tags}}<div class="tags">{{range .Tags}}<span class="tag">#{{.}}</span>{{end}}</div>{{end}}
+    <div class="muted small">by {{.By}}{{if .Attachments}} · <span title="Attachments">{{.Attachments}} attachment{{if ne .Attachments 1}}s{{end}}</span>{{end}}</div>
+  </div>
+</li>{{end}}

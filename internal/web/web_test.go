@@ -26,10 +26,13 @@ type env struct {
 	svc  *core.Service // what the web app uses
 }
 
-func newEnv(t *testing.T, allowSignup bool) *env {
+func newEnv(t *testing.T, allowSignup bool) *env { return newEnvMax(t, allowSignup, 0) }
+
+// newEnvMax is newEnv with a per-attachment size cap (0 = unlimited).
+func newEnvMax(t *testing.T, allowSignup bool, maxUpload int64) *env {
 	t.Helper()
 	pool, _ := testdb.New(t)
-	cc := core.Config{AllowSignup: allowSignup, BcryptCost: 4, BaseURL: testBase}
+	cc := core.Config{AllowSignup: allowSignup, BcryptCost: 4, BaseURL: testBase, MaxUploadBytes: maxUpload}
 	svc := core.NewService(pool, cc)
 	cc.AllowSignup = true
 	open := core.NewService(pool, cc)
@@ -177,7 +180,7 @@ func TestSignupLogoutFlow(t *testing.T) {
 	wantStatus(t, home, 303)
 	page := b.follow(home)
 	wantStatus(t, page, 200)
-	wantBody(t, page, "Ana's memory", "Members", "ana@example.com", "Dashboards", "Types", "Settings", "API tokens")
+	wantBody(t, page, "Ana's memory", "Entries", "Nothing remembered yet", "Dashboards", "Types", "Settings", "API tokens")
 	if csp := page.Header.Get("Content-Security-Policy"); !strings.Contains(csp, "script-src 'self'") {
 		t.Errorf("csp = %q", csp)
 	}

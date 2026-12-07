@@ -1,0 +1,16 @@
+{{define "content"}}
+<div class="container page">
+  <div class="page-head">
+    <div><h1>Dashboards</h1><p class="muted">Saved views over your memory: lists, tables, numbers and breakdowns.</p></div>
+    {{if .CanEdit}}<a class="btn btn-primary" href="{{collURL .Collection "dashboards" "new"}}">New dashboard</a>{{end}}
+  </div>
+  {{if .Dashboards}}
+  <ul class="pick-grid">
+    {{range .Dashboards}}<li><a class="card pick" href="{{collURL $.Collection "dashboards" .ID}}">
+      <span><strong>{{.Name}}</strong><br><span class="muted small">{{len .Views}} view{{if ne (len .Views) 1}}s{{end}}{{with .Description}} · {{.}}{{end}}</span></span>
+    </a></li>
+    {{end}}
+  </ul>
+  {{else}}<div class="empty"><h3>No dashboards yet</h3><p>{{if .CanEdit}}Create one to see your memory at a glance.{{else}}Ask an editor to create one.{{end}}</p></div>{{end}}
+</div>
+{{end}}

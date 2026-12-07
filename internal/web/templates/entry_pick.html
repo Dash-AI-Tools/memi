@@ -1,0 +1,12 @@
+{{define "content"}}
+<div class="container page">
+  <div class="page-head"><div><h1>New entry</h1><p class="muted">What would you like to remember?</p></div></div>
+  <ul class="pick-grid">
+    {{range .Types}}<li><a class="card pick" href="{{collURL $.Collection "entries" "new"}}?type={{.Key}}">
+      <span class="pick-ico" aria-hidden="true">{{.Icon}}</span>
+      <span><strong>{{.Name}}</strong>{{with .Description}}<br><span class="muted small">{{.}}</span>{{end}}</span>
+    </a></li>
+    {{end}}
+  </ul>
+</div>
+{{end}}

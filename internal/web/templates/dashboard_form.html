@@ -1,0 +1,45 @@
+{{define "content"}}
+<div class="container page">
+  <div class="page-head"><div><h1>{{if .Dashboard}}Edit {{.Dashboard.Name}}{{else}}New dashboard{{end}}</h1>
+    <p class="muted">A dashboard is a set of views. Each view is a filtered list, table, number or breakdown.</p></div></div>
+  <form class="stack" method="post" action="{{.Action}}" novalidate>
+    <div class="card">
+      {{template "formmsg" .Form}}
+      {{template "field" (dict "F" .Form "Name" "name" "Label" "Name" "Required" true "Max" 100 "Autofocus" true)}}
+      {{template "textarea" (dict "F" .Form "Name" "description" "Label" "Description" "Optional" true "Rows" 2 "Max" 1000)}}
+    </div>
+
+    <div class="card">
+      <h2>Views</h2>
+      <datalist id="field-keys">{{range .FieldKeys}}<option value="{{.}}">{{end}}</datalist>
+      <datalist id="numeric-keys">{{range .NumericKeys}}<option value="{{.}}">{{end}}</datalist>
+      <datalist id="group-keys">{{range .GroupKeys}}<option value="{{.}}">{{end}}</datalist>
+      {{$x := dict "KindOptions" .KindOptions "WidthOptions" .WidthOptions "TypeList" .TypeList "RangeOptions" .RangeOptions "SortOptions" .SortOptions "OpOptions" .OpOptions "WhereOps" .WhereOps "BlankWhere" .BlankWhere}}
+      <div data-rows data-rows-next="{{.NextView}}">
+        <template data-rows-template>{{template "viewform" (dict "I" "__i__" "V" .Blank "X" $x)}}</template>
+        <div data-rows-list class="view-sets">
+          {{range .Views}}{{template "viewform" (dict "I" .I "V" . "X" $x)}}
+          {{end}}
+        </div>
+        <button type="button" class="btn js-only" data-rows-add>Add view</button>
+      </div>
+    </div>
+
+    <details class="card advanced"{{if .Form.Err "views_json"}} open{{end}}>
+      <summary><strong>Advanced: edit views as JSON</strong></summary>
+      <p class="muted small">If you change this text, it replaces the view fields above when you save.</p>
+      <div class="field{{if .Form.Err "views_json"}} has-error{{end}}">
+        <label class="sr-only" for="f-views_json">Views as JSON</label>
+        <textarea class="textarea mono" id="f-views_json" name="views_json" rows="12" spellcheck="false">{{.JSON}}</textarea>
+        {{if .Form.Err "views_json"}}<div class="field-error">{{upperFirst (.Form.Err "views_json")}}</div>{{end}}
+      </div>
+      <input type="hidden" name="views_json_sum" value="{{.JSONSum}}">
+    </details>
+
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">Save dashboard</button>
+      <a class="btn btn-ghost" href="{{if .Dashboard}}{{collURL .Collection "dashboards" .Dashboard.ID}}{{else}}{{collURL .Collection "dashboards"}}{{end}}">Cancel</a>
+    </div>
+  </form>
+</div>
+{{end}}

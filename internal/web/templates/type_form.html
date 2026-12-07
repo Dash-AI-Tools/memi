@@ -1,0 +1,42 @@
+{{define "content"}}
+<div class="container page">
+  <div class="page-head"><div><h1>{{if .Type}}Edit {{.Type.Name}}{{else}}New entry type{{end}}</h1>
+    <p class="muted">Define the fields an entry of this type carries.</p></div></div>
+  <form class="card" method="post" action="{{if .Type}}{{collURL .Collection "types" .Type.Key "edit"}}{{else}}{{collURL .Collection "types" "new"}}{{end}}" novalidate>
+    {{template "formmsg" .Form}}
+    <div class="field-row">
+      {{template "field" (dict "F" .Form "Name" "name" "Label" "Name" "Required" true "Max" 100 "Placeholder" "Pet vet visit")}}
+      {{if .Type}}<div class="field"><label for="f-key">Key</label><input class="input" id="f-key" value="{{.Type.Key}}" readonly aria-describedby="h-key"><div class="hint" id="h-key">The key is how agents refer to this type and cannot be changed.</div></div>
+      {{else}}{{template "field" (dict "F" .Form "Name" "key" "Label" "Key" "Required" true "Max" 32 "Placeholder" "pet_vet" "Hint" "Lowercase letters, digits and underscores. Cannot be changed later.")}}{{end}}
+    </div>
+    {{template "textarea" (dict "F" .Form "Name" "description" "Label" "Description" "Optional" true "Rows" 2 "Max" 1000 "Hint" "Shown to agents so they know when to use this type.")}}
+    <div class="field-row">
+      {{template "field" (dict "F" .Form "Name" "icon" "Label" "Icon" "Optional" true "Placeholder" "🐾" "Hint" "One emoji.")}}
+      {{template "field" (dict "F" .Form "Name" "color" "Label" "Color" "Optional" true "Placeholder" "#2563eb")}}
+    </div>
+    <div class="field{{if .Form.Err "date_field"}} has-error{{end}}">
+      <label for="f-date_field">Date field <span class="muted small">(optional)</span></label>
+      <input class="input" id="f-date_field" name="date_field" value="{{.Form.Val "date_field"}}" list="date-fields" placeholder="spent_on"{{template "fielddesc" (dict "F" .Form "Name" "date_field" "Hint" "x")}}>
+      <datalist id="date-fields">{{range .Rows}}{{if or (eq .Kind "date") (eq .Kind "datetime")}}{{if .Key}}<option value="{{.Key}}">{{end}}{{end}}{{end}}</datalist>
+      <div class="hint" id="h-date_field">Key of a date or datetime field below. It sets when an entry appears in date ranges.</div>
+      {{if .Form.Err "date_field"}}<div class="field-error" id="e-date_field">{{upperFirst (.Form.Err "date_field")}}</div>{{end}}
+    </div>
+
+    <h2 class="sub-h">Fields</h2>
+    {{if .Form.Err "fields"}}<div class="field-error">{{upperFirst (.Form.Err "fields")}}</div>{{end}}
+    <div data-rows data-rows-next="{{.NextRow}}">
+      <template data-rows-template>{{template "typerow" (dict "I" "__i__" "R" .Blank "Kinds" .Kinds)}}</template>
+      <div data-rows-list class="type-rows">
+        {{range .Rows}}{{template "typerow" (dict "I" .I "R" . "Kinds" $.Kinds)}}
+        {{end}}
+      </div>
+      <button type="button" class="btn btn-sm js-only" data-rows-add>Add field</button>
+    </div>
+
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">{{if .Type}}Save type{{else}}Create type{{end}}</button>
+      <a class="btn btn-ghost" href="{{collURL .Collection "types"}}">Cancel</a>
+    </div>
+  </form>
+</div>
+{{end}}

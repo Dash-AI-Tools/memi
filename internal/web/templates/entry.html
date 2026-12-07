@@ -1,0 +1,45 @@
+{{define "content"}}
+<div class="container page">
+  <p class="small"><a href="{{collURL .Collection}}">&larr; Back to feed</a></p>
+  <div class="page-head">
+    <div>
+      <p class="muted small"><span aria-hidden="true">{{.Type.Icon}}</span> {{.Type.Name}}</p>
+      <h1>{{.Title}}</h1>
+    </div>
+    {{if .CanEdit}}<div class="cluster">
+      <a class="btn" href="{{collURL .Collection "entries" .Entry.ID "edit"}}">Edit</a>
+      <form method="post" action="{{collURL .Collection "entries" .Entry.ID "delete"}}" data-confirm="Delete this entry and its attachments? This cannot be undone."><button class="btn btn-danger" type="submit">Delete</button></form>
+    </div>{{end}}
+  </div>
+
+  <div class="stack">
+  <section class="card" aria-label="Details">
+    <dl class="kv">
+      <dt>Date</dt><dd>{{.When}}</dd>
+      {{range .Values}}<dt>{{.Label}}</dt><dd>{{template "fieldvalue" .}}</dd>
+      {{end}}
+      {{if .Entry.Tags}}<dt>Tags</dt><dd class="tags">{{range .Entry.Tags}}<span class="tag">#{{.}}</span>{{end}}</dd>{{end}}
+    </dl>
+    {{if .Entry.Body}}<h2 class="sub-h">Description</h2><div class="prose">{{.Entry.Body}}</div>{{end}}
+    <p class="muted small attrib">Created by {{.By}} on {{.Created}}{{if .Updated}} · updated by {{.Updated}}{{end}}</p>
+  </section>
+
+  <section class="card" aria-labelledby="h-att">
+    <h2 id="h-att">Attachments <span class="muted small">({{len .Attachments}})</span></h2>
+    {{if .Attachments}}
+    <ul class="rows">
+      {{range .Attachments}}<li>
+        {{if .Image}}<a href="{{.Path}}" target="_blank" rel="noopener"><img class="thumb" src="{{.Path}}" alt="Preview of {{.Filename}}" loading="lazy"></a>{{end}}
+        <div class="grow"><a class="title" href="{{.Path}}">{{.Filename}}</a><br><span class="muted small">{{.Size}} · {{.ContentType}} · {{.UploadedByName}} · {{.When}}</span></div>
+        {{if $.CanEdit}}<form method="post" action="/app/attachments/{{.ID}}/delete" data-confirm="Remove {{.Filename}}?"><input type="hidden" name="next" value="{{collURL $.Collection "entries" $.Entry.ID}}"><button class="btn btn-sm btn-danger" type="submit">Remove</button></form>{{end}}
+      </li>{{end}}
+    </ul>
+    {{else}}<p class="muted">No files attached.</p>{{end}}
+    {{if .CanEdit}}<form class="upload" method="post" action="{{collURL .Collection "entries" .Entry.ID "attachments"}}" enctype="multipart/form-data">
+      <div class="field"><label for="f-file">Add a file</label><input class="input" id="f-file" type="file" name="file" required>{{if .MaxUpload}}<div class="hint">Up to {{.MaxUpload}} per file.</div>{{end}}</div>
+      <button class="btn" type="submit">Upload</button>
+    </form>{{end}}
+  </section>
+  </div>
+</div>
+{{end}}

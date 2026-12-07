@@ -3,6 +3,9 @@
 (function () {
   "use strict";
 
+  // Lets CSS reveal controls that only make sense with JavaScript.
+  document.documentElement.classList.add("js");
+
   // Copy buttons: <button type="button" data-copy="#element-id"> copies the
   // element's text; data-copy-text="literal" copies a literal string.
   document.addEventListener("click", function (e) {
@@ -45,6 +48,8 @@
   //     <template data-rows-template> row html; "__i__" is replaced by an index </template>
   //     <button type="button" data-rows-add>Add row</button> </div>
   // and inside a row: <button type="button" data-rows-remove>Remove</button>.
+  // A template may name another placeholder with data-rows-token (nested lists).
+  // Put the <template> before the list so nested boxes find their own.
   document.addEventListener("click", function (e) {
     var add = e.target.closest("[data-rows-add]");
     if (add) {
@@ -52,9 +57,10 @@
       var tpl = box.querySelector("template[data-rows-template]");
       var list = box.querySelector("[data-rows-list]");
       var n = parseInt(box.getAttribute("data-rows-next") || String(list.children.length), 10);
+      var token = tpl.getAttribute("data-rows-token") || "__i__";
       box.setAttribute("data-rows-next", String(n + 1));
       var holder = document.createElement("div");
-      holder.innerHTML = tpl.innerHTML.replace(/__i__/g, String(n));
+      holder.innerHTML = tpl.innerHTML.split(token).join(String(n));
       var first = null;
       while (holder.firstElementChild) {
         if (!first) first = holder.firstElementChild;

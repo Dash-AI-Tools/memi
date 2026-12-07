@@ -1,0 +1,26 @@
+{{define "content"}}
+<div class="container page">
+  <div class="page-head">
+    <div><h1>Entry types</h1><p class="muted">Types decide which fields an entry has. Agents see these too, so describe them well.</p></div>
+    {{if .CanEdit}}<a class="btn btn-primary" href="{{collURL .Collection "types" "new"}}">New type</a>{{end}}
+  </div>
+  <section class="card">
+    {{if .Types}}
+    <ul class="rows">
+      {{range .Types}}<li>
+        <span class="entry-ico" aria-hidden="true">{{if .Icon}}{{.Icon}}{{else}}•{{end}}</span>
+        <div class="grow">
+          <span class="title">{{.Name}}</span> <code class="muted small">{{.Key}}</code><br>
+          <span class="muted small">{{len .Fields}} field{{if ne (len .Fields) 1}}s{{end}} · {{.EntryCount}} entr{{if eq .EntryCount 1}}y{{else}}ies{{end}}{{with .Description}} · {{.}}{{end}}</span>
+        </div>
+        {{if $.CanEdit}}<div class="cluster">
+          <a class="btn btn-sm" href="{{collURL $.Collection "types" .Key "edit"}}">Edit</a>
+          {{if eq .EntryCount 0}}<form method="post" action="{{collURL $.Collection "types" .Key "delete"}}" data-confirm="Delete the type {{.Name}}?"><button class="btn btn-sm btn-danger" type="submit">Delete</button></form>
+          {{else}}<span class="muted small">In use by {{.EntryCount}}</span>{{end}}
+        </div>{{end}}
+      </li>{{end}}
+    </ul>
+    {{else}}<div class="empty"><h3>No types yet</h3><p>Create a type to start remembering structured things.</p></div>{{end}}
+  </section>
+</div>
+{{end}}

@@ -1,0 +1,13 @@
+{{define "typerow"}}{{$i := .I}}<div class="type-row{{if .R.Err}} has-error{{end}}" data-row>
+  <div class="field"><label for="tr-{{$i}}-key">Key</label><input class="input" id="tr-{{$i}}-key" name="fields_{{$i}}_key" value="{{.R.Key}}" maxlength="32" placeholder="store"{{if .R.Existing}} readonly{{end}}></div>
+  <div class="field"><label for="tr-{{$i}}-label">Label</label><input class="input" id="tr-{{$i}}-label" name="fields_{{$i}}_label" value="{{.R.Label}}" maxlength="100" placeholder="Store"></div>
+  <div class="field"><label for="tr-{{$i}}-kind">Kind</label><select class="select" id="tr-{{$i}}-kind" name="fields_{{$i}}_kind">{{$k := .R.Kind}}{{range .Kinds}}<option value="{{.Value}}"{{if eq .Value $k}} selected{{end}}>{{.Label}}</option>{{end}}</select></div>
+  <div class="field"><label for="tr-{{$i}}-options">Options <span class="muted small">(choices only)</span></label><input class="input" id="tr-{{$i}}-options" name="fields_{{$i}}_options" value="{{.R.Options}}" placeholder="red, green, blue"></div>
+  <div class="field"><label for="tr-{{$i}}-currency">Currency <span class="muted small">(money only)</span></label><input class="input" id="tr-{{$i}}-currency" name="fields_{{$i}}_currency" value="{{.R.Currency}}" maxlength="3" placeholder="EUR"></div>
+  <div class="type-row-actions">
+    <label class="check"><input type="checkbox" name="fields_{{$i}}_required" value="1"{{if .R.Required}} checked{{end}}> Required</label>
+    {{if .R.Existing}}<input type="hidden" name="fields_{{$i}}_existing" value="1"><label class="check"><input type="checkbox" name="fields_{{$i}}_remove" value="1"{{if .R.Remove}} checked{{end}}> Remove field</label>
+    {{else}}<button type="button" class="btn btn-sm btn-ghost js-only" data-rows-remove>Remove</button>{{end}}
+  </div>
+  {{if .R.Err}}<div class="field-error type-row-err">{{.R.Err}}</div>{{end}}
+</div>{{end}}

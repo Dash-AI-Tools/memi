@@ -1,0 +1,49 @@
+{{define "content"}}
+<div class="container page container-narrow-form">
+  <div class="page-head"><div>
+    <h1>{{if .Entry}}Edit entry{{else}}New {{lower .Type.Name}}{{end}}</h1>
+    <p class="muted"><span aria-hidden="true">{{.Type.Icon}}</span> {{.Type.Name}}{{with .Type.Description}} · {{.}}{{end}}</p>
+  </div></div>
+  <form class="card" method="post" action="{{.Action}}" novalidate>
+    {{template "formmsg" .Form}}
+    <input type="hidden" name="type" value="{{.Type.Key}}">
+    {{template "field" (dict "F" .Form "Name" "title" "Label" "Title" "Optional" true "Max" 300 "Autofocus" true)}}
+    {{range .Fields}}
+    {{$id := printf "f-%s" .Name}}
+    <div class="field{{if .Err}} has-error{{end}}">
+      {{if eq (print .Def.Kind) "boolean"}}
+        <label class="check" for="{{$id}}"><input type="checkbox" id="{{$id}}" name="{{.Name}}" value="true"{{if .Checked}} checked{{end}}{{if .Err}} aria-invalid="true" aria-describedby="e-{{.Name}}"{{end}}> {{.Def.Label}}</label>
+      {{else if eq (print .Def.Kind) "multiselect"}}
+        <fieldset class="options"><legend>{{.Def.Label}}{{if .Def.Required}} <span class="muted small">(required)</span>{{end}}</legend>
+          {{$f := .}}{{range .Def.Options}}<label class="check"><input type="checkbox" name="{{$f.Name}}" value="{{.}}"{{if $f.Has .}} checked{{end}}> {{.}}</label>
+          {{end}}
+        </fieldset>
+      {{else}}
+        <label for="{{$id}}">{{.Def.Label}}{{if not .Def.Required}} <span class="muted small">(optional)</span>{{end}}</label>
+        {{if eq (print .Def.Kind) "longtext"}}<textarea class="textarea" id="{{$id}}" name="{{.Name}}" rows="4"{{if .Def.Required}} required{{end}}{{if .Err}} aria-invalid="true" aria-describedby="e-{{.Name}}"{{end}}>{{.Value}}</textarea>
+        {{else if eq (print .Def.Kind) "select"}}<select class="select" id="{{$id}}" name="{{.Name}}"{{if .Def.Required}} required{{end}}{{if .Err}} aria-invalid="true" aria-describedby="e-{{.Name}}"{{end}}>
+          <option value=""></option>{{$v := .Value}}{{range .Def.Options}}<option value="{{.}}"{{if eq . $v}} selected{{end}}>{{.}}</option>{{end}}</select>
+        {{else if eq (print .Def.Kind) "person"}}<select class="select" id="{{$id}}" name="{{.Name}}"{{if .Def.Required}} required{{end}}{{if .Err}} aria-invalid="true" aria-describedby="e-{{.Name}}"{{end}}>
+          {{$v := .Value}}{{range .Options}}<option value="{{.Value}}"{{if eq .Value $v}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+        {{else}}<input class="input" id="{{$id}}" name="{{.Name}}" value="{{.Value}}"{{if .Def.Required}} required{{end}}{{if .Err}} aria-invalid="true" aria-describedby="e-{{.Name}}"{{end}}
+          {{- if or (eq (print .Def.Kind) "number") (eq (print .Def.Kind) "money")}} type="number" step="any" inputmode="decimal"
+          {{- else if eq (print .Def.Kind) "date"}} type="date"
+          {{- else if eq (print .Def.Kind) "datetime"}} type="datetime-local"
+          {{- else if eq (print .Def.Kind) "url"}} type="url" placeholder="https://"
+          {{- else}} type="text"{{end}}>
+        {{end}}
+      {{end}}
+      {{with .Hint}}<div class="hint">{{.}}</div>{{end}}
+      {{if .Err}}<div class="field-error" id="e-{{.Name}}">{{fieldMsg .Def.Label .Err}}</div>{{end}}
+    </div>
+    {{end}}
+    {{if .ShowDate}}{{template "field" (dict "F" .Form "Name" "date" "Label" "When" "Type" "datetime-local" "Optional" true "Hint" (print "Time in " .Collection.Timezone))}}{{end}}
+    {{template "textarea" (dict "F" .Form "Name" "body" "Label" "Description" "Optional" true "Rows" 5 "Max" 100000)}}
+    {{template "field" (dict "F" .Form "Name" "tags" "Label" "Tags" "Optional" true "Hint" "Separate tags with commas, e.g. trip, 2026" "Placeholder" "trip, family")}}
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">{{if .Entry}}Save changes{{else}}Save entry{{end}}</button>
+      <a class="btn btn-ghost" href="{{.Cancel}}">Cancel</a>
+    </div>
+  </form>
+</div>
+{{end}}
