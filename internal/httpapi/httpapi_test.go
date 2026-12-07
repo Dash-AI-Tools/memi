@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"mime"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -142,8 +143,10 @@ func TestEntryLifecycle(t *testing.T) {
 		t.Errorf("details should name amount: %v", d)
 	}
 	// unknown type -> valid keys in message
-	m := decode(t, e.json("POST", "/api/v1/entries", e.write, map[string]any{"type": "nope", "title": "x"}), 404)
-	_ = m
+	d = errOf(t, e.json("POST", "/api/v1/entries", e.write, map[string]any{"type": "nope", "title": "x"}), 422, "validation")
+	if s, _ := d["type"].(string); !strings.Contains(s, "expense") {
+		t.Errorf("unknown type should list valid keys: %v", d)
+	}
 	// malformed/unknown-field JSON
 	errOf(t, e.do("POST", "/api/v1/entries", e.write, strings.NewReader(`{"type":"note","titel":"x"}`)), 422, "validation")
 	errOf(t, e.do("POST", "/api/v1/entries", e.write, strings.NewReader(``)), 422, "validation")
@@ -204,7 +207,7 @@ func upload(t *testing.T, e *env, token, entryID, field, filename, ctype string,
 	var buf bytes.Buffer
 	mw := multipart.NewWriter(&buf)
 	h := make(textproto.MIMEHeader)
-	h.Set("Content-Disposition", `form-data; name="`+field+`"; filename="`+filename+`"`)
+	h.Set("Content-Disposition", mime.FormatMediaType("form-data", map[string]string{"name": field, "filename": filename}))
 	h.Set("Content-Type", ctype)
 	pw, _ := mw.CreatePart(h)
 	_, _ = pw.Write(content)
@@ -240,7 +243,7 @@ func TestAttachments(t *testing.T) {
 	html := decode(t, upload(t, e, e.write, id, "file", "x\"; evil=1.html", "text/html", []byte("<script>alert(1)</script>")), 201)
 	rec = e.do("GET", "/api/v1/attachments/"+html["id"].(string), e.write, nil)
 	cd := rec.Header().Get("Content-Disposition")
-	if !strings.HasPrefix(cd, "attachment") || strings.Contains(cd, "evil=1") && !strings.Contains(cd, `\"`) {
+	if !strings.HasPrefix(cd, "attachment") || strings.Count(strings.ReplaceAll(cd, `\"`, ""), `"`) != 2 {
 		t.Errorf("disposition %q", cd)
 	}
 	svg := decode(t, upload(t, e, e.write, id, "file", "pic.svg", "image/svg+xml", []byte("<svg/>")), 201)
