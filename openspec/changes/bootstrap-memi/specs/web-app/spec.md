@@ -12,8 +12,22 @@ The root URL SHALL serve a public landing page explaining Memi (collective memor
 - **WHEN** a signed-out visitor opens `/`
 - **THEN** they see the product explanation, an MCP connection example, self-host instructions, and sign in / sign up actions
 
-### Requirement: Entry browsing and editing
-Signed-in users SHALL be able to switch between their collections and, in a collection, see entries newest first with a filter bar (text query, type, tag, author, date range), open an entry, create entries with a form generated from the chosen type's fields, edit and delete entries, and upload, download and delete attachments. Entries SHALL show type icon/name, title, description, field values formatted by kind (money with currency, dates in the collection timezone, person names), tags, author and token name, and attachments.
+### Requirement: Entry feed
+Signed-in users SHALL be able to switch between their collections and, in a collection, see entries newest first with a filter bar (text query, type, tag, author, date range) and open an entry.
+
+#### Scenario: Filter the feed
+- **WHEN** a member selects type "expense" and author "Luis" in the filter bar
+- **THEN** the feed lists only expenses created by Luis
+
+### Requirement: Entry display
+Entries SHALL show type icon/name, title, description, field values formatted by kind (money with currency, dates in the collection timezone, person names), tags, author and token name, and attachments.
+
+#### Scenario: Entry detail
+- **WHEN** a member opens an expense with amount 40 in a EUR collection
+- **THEN** the amount is shown as money in EUR together with the author and token name
+
+### Requirement: Entry editing
+Signed-in users with write access SHALL be able to create entries with a form generated from the chosen type's fields, edit and delete entries, and upload, download and delete attachments.
 
 #### Scenario: Add an expense from the browser
 - **WHEN** Ana picks type "expense" in "Casa", fills amount 40, category "dining" and saves

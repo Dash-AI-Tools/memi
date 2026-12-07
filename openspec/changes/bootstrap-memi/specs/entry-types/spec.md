@@ -17,7 +17,22 @@ Each collection SHALL have its own set of entry types. A type SHALL have a key (
 - **THEN** the creation is rejected with a validation error naming the problem
 
 ### Requirement: Field kinds
-A field definition SHALL have a key (same rules as type keys, unique within the type), a label, a kind, a required flag, and kind-specific options. Supported kinds SHALL be: `text`, `longtext`, `number`, `money` (a number; an optional currency on the field overrides the collection currency), `date` (YYYY-MM-DD), `datetime` (RFC 3339; a value without offset is interpreted in the collection timezone), `boolean`, `select` (one of its listed options), `multiselect` (subset of its listed options), `person` (a member of the collection), and `url`.
+A field definition SHALL have a key (same rules as type keys, unique within the type), a label, a kind, a required flag, and kind-specific options. Supported kinds SHALL be: `text`, `longtext`, `number`, `money`, `date`, `datetime`, `boolean`, `select`, `multiselect`, `person`, and `url`.
+
+#### Scenario: Field definition
+- **WHEN** an editor defines a field with key "amount", label "Amount", kind money and required true
+- **THEN** the type has that field and entries of the type must provide it
+
+### Requirement: Field value formats
+Field values SHALL follow their kind: `money` is a number, and an optional currency on the field overrides the collection currency; `date` is YYYY-MM-DD; `datetime` is RFC 3339, and a value without offset is interpreted in the collection timezone; `select` is one of its listed options; `multiselect` is a subset of its listed options; `person` is a member of the collection.
+
+#### Scenario: Datetime without offset
+- **WHEN** an agent sets a datetime field to "2026-03-03T09:00:00" in a collection whose timezone is Europe/Madrid
+- **THEN** the value is interpreted as 09:00 Madrid time
+
+#### Scenario: Money currency override
+- **WHEN** a money field sets currency "GBP" in a collection whose currency is EUR
+- **THEN** values of that field are in GBP
 
 #### Scenario: Select options enforced
 - **WHEN** an entry sets a select field "category" to a value that is not in the field's options
@@ -45,12 +60,19 @@ New collections SHALL be seeded with these editable types:
 - `reminder`: remind_at datetime (required, date field), done boolean
 - `task`: due date (date field), done boolean, assignee person
 - `goal`: target_date date (date field), progress number, status select [active, achieved, dropped]
+
+#### Scenario: Seeded scheduling and goal types present
+- **WHEN** a new collection is created
+- **THEN** it contains the types note, event, reminder, task and goal with the listed fields
+
+### Requirement: Default money types
+New collections SHALL also be seeded with these editable types:
 - `expense`: amount money (required), category select [groceries, housing, utilities, transport, health, dining, entertainment, shopping, travel, other], paid_by person, spent_on date (date field)
 - `debt`: amount money (required), owed_by text (who owes; free text so outsiders can be named), owed_to text, due date (date field), settled boolean
 
 #### Scenario: Seeded types present
 - **WHEN** a new collection is created
-- **THEN** it contains exactly the seven default types with the listed fields
+- **THEN** it contains exactly the seven default types (the five above and expense and debt) with the listed fields
 
 ### Requirement: Type evolution
 Editors SHALL be able to edit a type's name, description, icon, color, date field and fields (add, relabel, reorder, change options, toggle required, remove). Changes SHALL NOT rewrite existing entries; values of removed fields SHALL be retained but hidden and ignored by validation on later edits. A type with existing entries SHALL NOT be deletable; an empty type SHALL be deletable.

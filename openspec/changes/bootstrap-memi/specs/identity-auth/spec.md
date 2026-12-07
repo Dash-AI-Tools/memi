@@ -50,12 +50,22 @@ State-changing browser requests (any method other than GET, HEAD, OPTIONS) authe
 - **WHEN** a page on another origin submits a POST form to the app using the victim's session cookie
 - **THEN** the request is rejected with HTTP 403 and no change is made
 
-### Requirement: API tokens identify the caller
-A signed-in user SHALL be able to create named API tokens (for example "Claude on laptop") with a scope of `read` or `write` (write includes read) and an optional default collection. The token secret SHALL be shown exactly once at creation, start with the prefix `memi_`, and be stored only as a hash. Users SHALL be able to list their tokens (name, scope, prefix, created, last used) and revoke them. A request bearing a valid, non-revoked token SHALL act as the token's owner, and the system SHALL record the token's last-used time.
+### Requirement: API token creation
+A signed-in user SHALL be able to create named API tokens (for example "Claude on laptop") with a scope of `read` or `write` (write includes read) and an optional default collection. The token secret SHALL be shown exactly once at creation, start with the prefix `memi_`, and be stored only as a hash.
 
 #### Scenario: Create token
 - **WHEN** a user creates a token named "Claude on laptop" with scope write
 - **THEN** the full secret starting with `memi_` is displayed once, and later listings show only its name, scope, a short prefix and timestamps
+
+### Requirement: API token listing and revocation
+Users SHALL be able to list their tokens (name, scope, prefix, created, last used) and revoke them.
+
+#### Scenario: Revoke token
+- **WHEN** a user revokes a token
+- **THEN** it disappears from active use and requests bearing it are rejected
+
+### Requirement: API tokens identify the caller
+A request bearing a valid, non-revoked token SHALL act as the token's owner, and the system SHALL record the token's last-used time.
 
 #### Scenario: Token authenticates as its owner
 - **WHEN** an agent calls the MCP endpoint or REST API with `Authorization: Bearer <token>`

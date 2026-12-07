@@ -21,7 +21,7 @@ Members with write access SHALL be able to attach files to an entry, from the we
 - **THEN** the call fails with a validation error
 
 ### Requirement: Download and removal
-Attachments SHALL be downloadable by any member of the entry's collection via a stable URL authenticated by session cookie or bearer token. Downloads SHALL set `Content-Disposition` (inline only for images and PDF, otherwise attachment) and `X-Content-Type-Options: nosniff`. Members with write access SHALL be able to delete attachments. Deleting an entry or collection SHALL delete its attachments.
+Attachments SHALL be downloadable by any member of the entry's collection via a stable URL authenticated by session cookie or bearer token. Downloads SHALL set `Content-Disposition` (inline only for raster images and PDF, never for SVG, otherwise attachment) and `X-Content-Type-Options: nosniff`. Members with write access SHALL be able to delete attachments. Deleting an entry or collection SHALL delete its attachments.
 
 #### Scenario: Non-member download
 - **WHEN** a user who is not a member of the collection requests an attachment URL
