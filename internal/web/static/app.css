@@ -179,7 +179,7 @@ form.inline { display: inline; }
 .bar-row { display: grid; grid-template-columns: minmax(5rem, 11rem) 1fr auto; gap: .75rem; align-items: center; font-size: .92rem; }
 .bar-row .bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar-track { height: .7rem; background: var(--surface-2); border-radius: 999px; overflow: hidden; border: 1px solid var(--line); }
-.bar-fill { height: 100%; background: var(--accent); border-radius: 999px; min-width: 2px; }
+.bar-fill { display: block; height: 100%; background: var(--accent); border-radius: 999px; min-width: 2px; }
 .bar-value { font-variant-numeric: tabular-nums; font-weight: 600; }
 
 /* dashboard grid: views are .w-full or .w-half */
@@ -344,6 +344,8 @@ section.band.alt { background: var(--surface-2); border-block: 1px solid var(--l
 .filter-grid { display: grid; gap: 0 1rem; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); }
 .filters .form-actions { margin-top: .4rem; }
 .new-entry > summary.btn { list-style: none; }
+details.menu > summary.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+details.menu > summary.btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 .new-entry > summary::-webkit-details-marker { display: none; }
 .new-entry > summary::after { display: none; }
 .entries .entry, li.entry { display: flex; gap: .85rem; align-items: flex-start; }
