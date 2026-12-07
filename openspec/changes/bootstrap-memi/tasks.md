@@ -40,14 +40,14 @@
 
 ## 6. Packaging, docs and OSS
 
-- [ ] 6.1 Add Dockerfile, `.dockerignore`, `docker-compose.yml`, `docker-compose.override.yml`, `.env.example` per design D8; verify `docker compose up -d --build` serves `http://localhost:8080`, `/healthz` is 200 and the container reports healthy
-- [ ] 6.2 Add GitHub Actions CI (test with postgres service; multi-arch GHCR image on main/tags); verify workflow YAML passes `actionlint` or a dry review and `go test ./...` passes locally with the same env
-- [ ] 6.3 Write README (features, screenshots placeholder, quick start, MCP client setup for Claude Code / Claude Desktop / Cursor / generic, configuration table, household walkthrough, development) plus `docs/dokploy.md`, `docs/mcp.md` (tool reference), LICENSE (MIT), CONTRIBUTING.md; verify every command in the README quick start was executed successfully
+- [x] 6.1 Add Dockerfile, `.dockerignore`, `docker-compose.yml`, `docker-compose.override.yml`, `.env.example` per design D8; verify `docker compose up -d --build` serves `http://localhost:8080`, `/healthz` is 200 and the container reports healthy
+- [x] 6.2 Add GitHub Actions CI (test with postgres service; multi-arch GHCR image on main/tags); verify workflow YAML passes `actionlint` or a dry review and `go test ./...` passes locally with the same env
+- [x] 6.3 Write README (features, screenshots placeholder, quick start, MCP client setup for Claude Code / Claude Desktop / Cursor / generic, configuration table, household walkthrough, development) plus `docs/dokploy.md`, `docs/mcp.md` (tool reference), LICENSE (MIT), CONTRIBUTING.md; verify every command in the README quick start was executed successfully
 
 ## 7. Integration verification
 
-- [ ] 7.1 End-to-end on the composed stack: sign up two users, create "Casa", invite and join, create tokens, connect via MCP (SDK client or `claude mcp add`), remember expenses/reminders from both, aggregate spend by category, open Overview in the browser and confirm attribution and filters; record results in the change notes
-- [ ] 7.2 Run `openspec validate bootstrap-memi --strict`, `go vet ./...`, full test suite; verify all pass
+- [x] 7.1 End-to-end on the composed stack: sign up two users, create "Casa", invite and join, create tokens, connect via MCP (SDK client or `claude mcp add`), remember expenses/reminders from both, aggregate spend by category, open Overview in the browser and confirm attribution and filters; record results in the change notes
+- [x] 7.2 Run `openspec validate bootstrap-memi --strict`, `go vet ./...`, full test suite; verify all pass
 
 ## Workflow follow-up
 
