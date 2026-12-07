@@ -34,7 +34,7 @@ func (a *App) snippets(name, secret string) *newToken {
 		Curl: "curl -X POST " + base + "/api/v1/entries \\\n" +
 			"  -H \"Authorization: Bearer " + secret + "\" \\\n" +
 			"  -H \"Content-Type: application/json\" \\\n" +
-			"  -d '{\"type\": \"note\", \"title\": \"Hello from curl\", \"data\": {\"body\": \"It works.\"}}'",
+			"  -d '{\"type\": \"note\", \"title\": \"Hello from curl\", \"body\": \"It works.\"}'",
 	}
 }
 

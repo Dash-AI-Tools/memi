@@ -80,3 +80,29 @@ func TestLimiterBoundsKeySize(t *testing.T) {
 		}
 	}
 }
+
+func TestChangingTimezoneMovesDateOnlyEntries(t *testing.T) {
+	f := newFixture(t)
+	d := f.add(f.ana, CreateEntryInput{Type: "task", Title: "due", Data: map[string]any{"due": "2026-12-20"}})
+	ev := f.add(f.ana, CreateEntryInput{Type: "event", Title: "dinner", Data: map[string]any{"starts_at": "2026-12-20T21:00:00+01:00"}})
+	_, err := f.s.UpdateCollection(f.ctx, f.ana, f.casa.ID, UpdateCollectionInput{Timezone: ptr("America/New_York")})
+	mustOK(t, err)
+	d2, err := f.s.GetEntry(f.ctx, f.ana, d.ID)
+	mustOK(t, err)
+	ny, _ := time.LoadLocation("America/New_York")
+	if want := time.Date(2026, 12, 20, 0, 0, 0, 0, ny); !d2.At.Equal(want) {
+		t.Fatalf("date-only entry at %v, want midnight New York %v", d2.At, want)
+	}
+	ev2, err := f.s.GetEntry(f.ctx, f.ana, ev.ID)
+	mustOK(t, err)
+	if !ev2.At.Equal(ev.At) {
+		t.Fatalf("datetime entry moved: %v -> %v", ev.At, ev2.At)
+	}
+	// "today" in the new zone includes the task on its due date.
+	f.s.now = func() time.Time { return time.Date(2026, 12, 20, 9, 0, 0, 0, ny) }
+	res, err := f.s.Search(f.ctx, f.ana, Filter{Collection: f.casa.ID, Types: []string{"task"}, Range: "today"})
+	mustOK(t, err)
+	if res.Total != 1 {
+		t.Fatalf("today in new timezone found %d tasks, want 1", res.Total)
+	}
+}

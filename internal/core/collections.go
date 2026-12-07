@@ -372,9 +372,38 @@ func (s *Service) UpdateCollection(ctx context.Context, actor Actor, collectionI
 	if len(fields) > 0 {
 		return nil, NewValidation("invalid input", fields)
 	}
-	if _, err := s.pool.Exec(ctx, `
-		UPDATE collections SET name = $2, description = $3, timezone = $4, currency = $5, updated_at = now() WHERE id = $1`,
-		c.ID, name, strings.TrimSpace(desc), tz, cur); err != nil {
+	err = s.inTx(ctx, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `
+			UPDATE collections SET name = $2, description = $3, timezone = $4, currency = $5, updated_at = now() WHERE id = $1`,
+			c.ID, name, strings.TrimSpace(desc), tz, cur); err != nil {
+			return err
+		}
+		if tz == c.Timezone {
+			return nil
+		}
+		// A date-only field means midnight in the collection timezone, so the
+		// primary date of entries driven by one moves with the timezone.
+		// (Datetime fields are absolute instants and stay put.) Only entries
+		// whose stored date still matches the old zone are touched.
+		types, err := loadTypes(ctx, tx, c.ID)
+		if err != nil {
+			return err
+		}
+		for _, t := range types {
+			if f, ok := t.field(t.DateField); !ok || f.Kind != KindDate {
+				continue
+			}
+			if _, err := tx.Exec(ctx, `
+				UPDATE entries SET at = ((data ->> $2)::date)::timestamp AT TIME ZONE $4
+				WHERE type_id = $1 AND (data ->> $2) ~ '^\d{4}-\d{2}-\d{2}$'
+				  AND at = ((data ->> $2)::date)::timestamp AT TIME ZONE $3`,
+				t.ID, t.DateField, c.Timezone, tz); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
 		return nil, err
 	}
 	return s.Authorize(ctx, actor, c.ID, RoleViewer)
