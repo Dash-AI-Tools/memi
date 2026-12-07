@@ -1,0 +1,101 @@
+# Deploy Memi on Dokploy
+
+This guide deploys Memi (the app plus its PostgreSQL database) on a [Dokploy](https://dokploy.com) instance using the `docker-compose.yml` in this repository. You need a domain whose DNS points at your Dokploy server.
+
+## 1. Create the service
+
+1. In Dokploy, create a Project (for example "Memi").
+2. Inside the project, create a service of type Compose.
+3. Open the service's General tab, choose the Git provider, and set:
+   - Repository URL: `https://github.com/Dash-AI-Tools/memi.git`
+   - Branch: `main`
+   - Compose path: `./docker-compose.yml`
+4. Save.
+
+Dokploy will build the Memi image from the repository's `Dockerfile` on each deploy.
+
+## 2. Environment
+
+Open the Environment tab and add:
+
+```
+POSTGRES_PASSWORD=<a long random value>
+MEMI_BASE_URL=https://memi.yourdomain.com
+MEMI_ALLOW_SIGNUP=true
+MEMI_DEFAULT_TIMEZONE=Europe/Madrid
+MEMI_DEFAULT_CURRENCY=EUR
+```
+
+Generate the password with `openssl rand -hex 24`. Set the timezone and currency to what your household uses; they are the defaults for new collections and drive "today" and "this month". `MEMI_BASE_URL` must be the exact public URL, with `https://`, so that links, MCP snippets and secure cookies are correct.
+
+All other variables are optional and listed in the README configuration table. Keep `MEMI_TRUST_PROXY=true` (the default) because Dokploy's Traefik sits in front of Memi.
+
+Choose a password you will not need to change later. PostgreSQL only reads `POSTGRES_PASSWORD` when it first initializes the data volume; changing it afterwards does not change the database user's password.
+
+## 3. Domain
+
+Open the Domains tab and add a domain:
+
+- Host: `memi.yourdomain.com`
+- Service name: `memi`
+- Port: `8080`
+- HTTPS: on, certificate provider Let's Encrypt
+
+The compose file deliberately does not publish host ports; Dokploy routes the domain to the `memi` service on its internal port 8080.
+
+## 4. Deploy and verify
+
+1. Click Deploy and watch the logs until the build finishes and both services start.
+2. Check health: `curl https://memi.yourdomain.com/healthz` should return `200`. It returns `503` when the database is unreachable.
+3. Open `https://memi.yourdomain.com`, sign up (the first account), and create a token on the Tokens page.
+4. Connect an agent, for example:
+   ```bash
+   claude mcp add --transport http memi https://memi.yourdomain.com/mcp \
+     --header "Authorization: Bearer memi_..."
+   ```
+5. When everyone who needs an account has one, set `MEMI_ALLOW_SIGNUP=false` in the Environment tab and redeploy. People can still join shared collections through invite links.
+
+## Backups
+
+Everything Memi stores, including attachments, is in PostgreSQL. The data lives in the named volume `memi-db`.
+
+Option A: volume backups. In Dokploy, configure a backup for the `memi-db` volume (Volume Backups) with a schedule and an S3-compatible destination.
+
+Option B: scheduled `pg_dump`. Run this on the Dokploy host (for example from a cron job or a Dokploy scheduled job), adjusting the container name, which you can find with `docker ps | grep db`:
+
+```bash
+docker exec <memi-db-container> pg_dump -U memi -d memi -Fc > memi-$(date +%F).dump
+```
+
+Restore into an empty database (stop the `memi` service first so nothing is writing):
+
+```bash
+docker exec -i <memi-db-container> pg_restore -U memi -d memi --clean --if-exists < memi-2026-12-07.dump
+```
+
+Then start the `memi` service again. Test a restore at least once before you rely on a backup.
+
+## Updating
+
+Click Redeploy (or enable auto deploy on pushes). Dokploy pulls the latest `main`, rebuilds, and restarts the services. Database migrations run automatically when Memi starts, and your data persists in `memi-db`. To pin a version, set the branch to a release tag instead of `main`. Back up before major upgrades.
+
+## Using the prebuilt image
+
+CI publishes multi-architecture images to `ghcr.io/dash-ai-tools/memi` (tags `latest` for releases, plus version and branch tags). To use one, set in the Environment tab:
+
+```
+MEMI_IMAGE=ghcr.io/dash-ai-tools/memi:latest
+```
+
+Note that `docker-compose.yml` still contains `build: .` for the `memi` service. With Dokploy building from the repository, building from source is the default path and `MEMI_IMAGE` mostly just names the image it builds. To make Dokploy pull the prebuilt image instead of building, use a copy of the compose file without the `build: .` line (for example by pasting it into Dokploy's Raw compose source).
+
+## Troubleshooting
+
+- 404 or bad gateway on the domain: in the Domains tab the service name must be `memi` and the port `8080`. The domain must point at the `memi` service, not `db`.
+- Do not bind host ports. Do not add `ports:` to the `memi` service on Dokploy; Traefik routes to it internally, and a host binding can conflict with other apps.
+- `docker-compose.override.yml` publishes port 8080 for local use. Dokploy deploys with an explicit `-f docker-compose.yml`, so the override is not applied. If your setup does apply it (you see port 8080 bound on the host), delete `docker-compose.override.yml` from your deployment.
+- The `memi` container shows unhealthy: the image's health check runs `memi healthcheck`, which calls `/healthz` on `127.0.0.1:8080`. It fails when the database is unreachable or the app did not start. Read the `memi` service logs for the reason, usually a wrong `DATABASE_URL`, an invalid environment variable (the message names it) or a failed migration.
+- `POSTGRES_PASSWORD` error on deploy: the compose file refuses to start without it. Add it in the Environment tab.
+- Password authentication fails after you changed `POSTGRES_PASSWORD`: the database volume was initialized with the old password. Restore the old value, or change the password inside PostgreSQL with `ALTER USER memi PASSWORD '...'`.
+- Login works but you are signed out immediately, or cookies are rejected: check that `MEMI_BASE_URL` matches the URL you use in the browser, including `https://`.
+- Increase log detail by setting `MEMI_LOG_LEVEL=debug` and redeploying.
