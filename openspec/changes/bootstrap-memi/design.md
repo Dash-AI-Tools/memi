@@ -104,7 +104,7 @@ dashboards(id uuid pk, collection_id fk cascade, name text, description text def
 - Session cookie `memi_session` = 32 random bytes base64url; DB stores SHA-256. Cookie `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` iff `MEMI_BASE_URL` is https; 30-day expiry.
 - API token = `memi_` + 32 random bytes base32 (lowercase, no padding); DB stores SHA-256 and `prefix` = first 12 chars for display. Lookup by hash (constant-time not needed: hash comparison through index on a 256-bit secret). `last_used_at` updated at most once per minute per token.
 - Invite code = 24 random bytes base64url, stored hashed; link `/invite/{code}`.
-- Login throttling: in-memory sliding window keyed by lowercased email and by client IP (from `X-Forwarded-For` first hop only when `MEMI_TRUST_PROXY=true`, default true since Dokploy/Traefik fronts it; else RemoteAddr). Single-instance limitation documented.
+- Login throttling: in-memory sliding window keyed by lowercased email and by client IP (from the last `X-Forwarded-For` entry — the one appended by the proxy directly in front, since earlier entries are client-controlled — only when `MEMI_TRUST_PROXY=true`, default true since Dokploy/Traefik fronts it; else RemoteAddr). Single-instance limitation documented.
 - CSRF: `http.CrossOriginProtection` wraps the web (cookie) routes. Bearer routes (`/mcp`, `/api/v1`) are not cookie-authenticated, so they are excluded.
 
 ### D6. MCP adapter

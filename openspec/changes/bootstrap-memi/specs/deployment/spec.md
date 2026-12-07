@@ -21,7 +21,7 @@ The service SHALL read these optional variables:
 - `MEMI_BASE_URL` (default `http://localhost:8080`): public URL used in links, MCP snippets and to decide whether cookies are Secure.
 - `MEMI_ADDR` (default `:8080`): listen address.
 - `MEMI_ALLOW_SIGNUP` (default `true`): whether anyone may register without an invite.
-- `MEMI_TRUST_PROXY` (default `true`): use the first `X-Forwarded-For` address as the client address (for login throttling and logs).
+- `MEMI_TRUST_PROXY` (default `true`): use the last `X-Forwarded-For` address (appended by the reverse proxy in front of Memi) as the client address (for login throttling and logs).
 
 #### Scenario: Defaults
 - **WHEN** only `DATABASE_URL` is set

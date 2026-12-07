@@ -136,7 +136,7 @@ Memi is configured with environment variables. With the provided compose file yo
 | `MEMI_DEFAULT_TIMEZONE` | `UTC` | IANA timezone for new collections (for example `Europe/Madrid`). Drives "today", "this month" and so on. |
 | `MEMI_DEFAULT_CURRENCY` | `USD` | ISO 4217 code for new collections (for example `EUR`). |
 | `MEMI_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. |
-| `MEMI_TRUST_PROXY` | `true` | Use the first `X-Forwarded-For` address as the client address (login throttling, logs). Set `false` if Memi is exposed directly rather than behind a proxy. |
+| `MEMI_TRUST_PROXY` | `true` | Use the last `X-Forwarded-For` address (the one added by your reverse proxy) as the client address (login throttling, logs). Set `false` if Memi is exposed directly rather than behind a proxy. |
 | `MEMI_IMAGE` | `memi:local` | Image name used by the compose file. Set to `ghcr.io/dash-ai-tools/memi:latest` for the prebuilt image. |
 
 Invalid values stop startup with a message naming the variable. Database migrations run automatically at startup.

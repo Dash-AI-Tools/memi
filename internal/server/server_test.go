@@ -155,7 +155,8 @@ func TestBearerHelpers(t *testing.T) {
 func TestClientIP(t *testing.T) {
 	r := httptest.NewRequest("GET", "/", nil)
 	r.RemoteAddr = "10.0.0.1:5555"
-	r.Header.Set("X-Forwarded-For", "203.0.113.7, 10.0.0.1")
+	// The client spoofs a first hop; the proxy appends the real address last.
+	r.Header.Set("X-Forwarded-For", "198.51.100.9, 203.0.113.7")
 	if got := ClientIP(r, true); got != "203.0.113.7" {
 		t.Errorf("trusted: %q", got)
 	}

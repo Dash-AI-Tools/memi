@@ -93,15 +93,16 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 	})
 }
 
-// ClientIP returns the caller's address: the first X-Forwarded-For hop when
-// trustProxy is set and the header is present, otherwise the TCP peer.
+// ClientIP returns the caller's address. When trustProxy is set it uses the
+// last X-Forwarded-For entry: the one appended by the reverse proxy directly in
+// front of Memi (e.g. Dokploy's Traefik). Earlier entries are supplied by the
+// client and could be spoofed to dodge login throttling. Otherwise, or when
+// that entry is not a well-formed IP, it returns the TCP peer.
 func ClientIP(r *http.Request, trustProxy bool) string {
 	if trustProxy {
-		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-			first, _, _ := strings.Cut(xff, ",")
-			// Only a well-formed address is trusted: the value is used as a
-			// throttle key and in logs, and clients can send anything.
-			if ip, err := netip.ParseAddr(strings.TrimSpace(first)); err == nil {
+		if vals := r.Header.Values("X-Forwarded-For"); len(vals) > 0 {
+			hops := strings.Split(vals[len(vals)-1], ",")
+			if ip, err := netip.ParseAddr(strings.TrimSpace(hops[len(hops)-1])); err == nil {
 				return ip.String()
 			}
 		}
