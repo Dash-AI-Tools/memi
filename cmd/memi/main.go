@@ -23,6 +23,8 @@ import (
 	"github.com/Dash-AI-Tools/memi/internal/config"
 	"github.com/Dash-AI-Tools/memi/internal/core"
 	"github.com/Dash-AI-Tools/memi/internal/db"
+	"github.com/Dash-AI-Tools/memi/internal/httpapi"
+	"github.com/Dash-AI-Tools/memi/internal/mcpserver"
 	"github.com/Dash-AI-Tools/memi/internal/server"
 	"github.com/Dash-AI-Tools/memi/internal/web"
 )
@@ -109,7 +111,11 @@ func serve() error {
 		AllowSignup:     cfg.AllowSignup,
 	})
 	// Adapters (MCP, REST API) are wired in here as they are implemented.
-	srv := server.New(cfg, svc, server.Handlers{Web: web.New(cfg, svc)})
+	srv := server.New(cfg, svc, server.Handlers{
+		MCP: mcpserver.New(svc, version),
+		API: httpapi.New(svc),
+		Web: web.New(cfg, svc),
+	})
 	slog.Info("memi starting", "version", version)
 	return srv.ListenAndServe(ctx)
 }
