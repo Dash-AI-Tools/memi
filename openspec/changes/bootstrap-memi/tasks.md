@@ -27,8 +27,8 @@
 ## 4. Agent and API adapters
 
 - [x] 4.1 Implement `internal/server` (mux, request logging, panic recovery, security headers, `/healthz` 200/503, bearer-token middleware resolving `core.Actor`, graceful shutdown) and `cmd/memi` subcommands `serve`, `migrate`, `healthcheck`, `version`; verify `go run ./cmd/memi` serves `/healthz` against the test DB and `memi healthcheck` exits 0/1 appropriately
-- [ ] 4.2 Implement `internal/mcpserver` with instructions and every tool in the agent-mcp spec (typed inputs with jsonschema descriptions, structured output + text, core errors as isError results); verify httptest tests using the go-sdk client with a bearer header: 401 without token, whoami, list_types, remember, search, update_entry, aggregate, attach_file, get_dashboard, save_type, read-only token refusal, unknown type error listing keys
-- [ ] 4.3 Implement `internal/httpapi` endpoints and JSON error shape from the rest-api spec; verify httptest tests for create (201), validation (422 with field details), no token (401), list with query params, attachment upload/download, aggregate
+- [x] 4.2 Implement `internal/mcpserver` with instructions and every tool in the agent-mcp spec (typed inputs with jsonschema descriptions, structured output + text, core errors as isError results); verify httptest tests using the go-sdk client with a bearer header: 401 without token, whoami, list_types, remember, search, update_entry, aggregate, attach_file, get_dashboard, save_type, read-only token refusal, unknown type error listing keys
+- [x] 4.3 Implement `internal/httpapi` endpoints and JSON error shape from the rest-api spec; verify httptest tests for create (201), validation (422 with field details), no token (401), list with query params, attachment upload/download, aggregate
 
 ## 5. Web app
 
