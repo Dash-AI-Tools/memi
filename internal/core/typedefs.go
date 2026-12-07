@@ -43,6 +43,7 @@ type EntryType struct {
 	DateField    string     `json:"date_field"` // key of the primary date field, or ""
 	Fields       []FieldDef `json:"fields"`
 	Position     int        `json:"position"`
+	EntryCount   int        `json:"entry_count"` // populated by ListTypes and GetType
 	CreatedAt    time.Time  `json:"created_at"`
 	UpdatedAt    time.Time  `json:"updated_at"`
 }

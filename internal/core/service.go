@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -29,6 +30,7 @@ type Config struct {
 type Service struct {
 	pool *pgxpool.Pool
 	cfg  Config
+	now  func() time.Time // injectable clock; nil means time.Now
 }
 
 // NewService builds a Service over an already-migrated pool.
@@ -47,6 +49,14 @@ func NewService(pool *pgxpool.Pool, cfg Config) *Service {
 
 // Config returns the service configuration.
 func (s *Service) Config() Config { return s.cfg }
+
+// clock returns the current time from the injectable clock.
+func (s *Service) clock() time.Time {
+	if s.now != nil {
+		return s.now()
+	}
+	return time.Now()
+}
 
 // Pool exposes the connection pool (used by health checks).
 func (s *Service) Pool() *pgxpool.Pool { return s.pool }
