@@ -108,8 +108,8 @@ func actorFrom(req *mcp.CallToolRequest) (core.Actor, error) {
 // toolError converts a domain error into the message the agent sees. Core
 // errors are written to be acted on; anything else is logged and hidden.
 func toolError(tool string, err error) error {
-	if _, ok := core.AsError(err); ok {
-		return err
+	if ce, ok := core.AsError(err); ok {
+		return ce
 	}
 	slog.Error("mcp tool failed", "tool", tool, "err", err)
 	return errors.New("internal error: the request could not be completed; try again, and if it keeps failing tell the Memi administrator")

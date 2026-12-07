@@ -16,6 +16,9 @@ const (
 	minPasswordLen = 10
 	maxPasswordLen = 72 // bcrypt limit in bytes
 	maxNameLen     = 100
+	// maxLoginPasswordLen bounds login attempts: anything longer than a
+	// storable password cannot be correct (bcrypt only reads 72 bytes).
+	maxLoginPasswordLen = 1024
 )
 
 // User is an account.
@@ -120,20 +123,29 @@ func (s *Service) Register(ctx context.Context, in RegisterInput) (*User, error)
 	return u, nil
 }
 
-// dummyHash lets Login spend equal time for unknown emails.
-var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("memi-dummy-password"), bcrypt.MinCost)
+// dummyHash returns a hash at the service's configured cost so that Login
+// spends the same time for unknown emails as for wrong passwords.
+func (s *Service) dummyHash() []byte {
+	s.dummyOnce.Do(func() {
+		s.dummy, _ = bcrypt.GenerateFromPassword([]byte("memi-dummy-password"), s.cfg.BcryptCost)
+	})
+	return s.dummy
+}
 
 // Login verifies email and password. Unknown email and wrong password produce
 // the same Unauthorized error.
 func (s *Service) Login(ctx context.Context, email, password string) (*User, error) {
 	invalid := NewError(Unauthorized, "invalid email or password")
+	if len(email) > 254 || len(password) > maxLoginPasswordLen {
+		return nil, invalid // cannot match; skip the database and bcrypt
+	}
 	u := &User{}
 	var hash string
 	err := s.pool.QueryRow(ctx, `
 		SELECT id, email, name, created_at, password_hash FROM users WHERE lower(email) = lower($1)`,
 		strings.TrimSpace(email)).Scan(&u.ID, &u.Email, &u.Name, &u.CreatedAt, &hash)
 	if errors.Is(err, pgx.ErrNoRows) {
-		_ = bcrypt.CompareHashAndPassword(dummyHash, []byte(password))
+		_ = bcrypt.CompareHashAndPassword(s.dummyHash(), []byte(password))
 		return nil, invalid
 	}
 	if err != nil {

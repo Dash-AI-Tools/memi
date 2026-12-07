@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // Kind classifies a domain error so adapters can map it to a transport
@@ -60,11 +62,19 @@ func NewValidation(message string, fields map[string]string) *Error {
 	return &Error{Kind: Validation, Message: message, Fields: fields}
 }
 
-// AsError returns the *Error inside err, if any.
+// AsError returns the *Error inside err, if any. A PostgreSQL data exception
+// (SQLSTATE class 22: NUL bytes, invalid UTF-8, out-of-range or malformed
+// values) is caused by what the caller sent, so it is reported as a
+// Validation error instead of an internal failure.
 func AsError(err error) (*Error, bool) {
 	var e *Error
 	if errors.As(err, &e) {
 		return e, true
+	}
+	var pe *pgconn.PgError
+	if errors.As(err, &pe) && strings.HasPrefix(pe.Code, "22") {
+		return NewValidation("a value in the request cannot be stored: "+pe.Message+
+			"; text must be valid UTF-8 without NUL characters", map[string]string{"request": pe.Message}), true
 	}
 	return nil, false
 }

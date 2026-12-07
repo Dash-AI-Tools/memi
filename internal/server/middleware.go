@@ -3,6 +3,7 @@ package server
 import (
 	"net"
 	"net/http"
+	"net/netip"
 	"runtime/debug"
 	"strings"
 	"time"
@@ -52,7 +53,7 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 			level = s.log.Debug
 		}
 		level("request",
-			"method", r.Method, "path", r.URL.Path, "status", sw.status,
+			"method", r.Method, "path", LoggablePath(r.URL.Path), "status", sw.status,
 			"bytes", sw.bytes, "duration_ms", time.Since(start).Milliseconds(),
 			"client", ClientIP(r, s.cfg.TrustProxy))
 	})
@@ -68,7 +69,7 @@ func (s *Server) recoverer(next http.Handler) http.Handler {
 				}
 				return
 			}
-			s.log.Error("panic in handler", "panic", rec, "method", r.Method, "path", r.URL.Path, "stack", string(debug.Stack()))
+			s.log.Error("panic in handler", "panic", rec, "method", r.Method, "path", LoggablePath(r.URL.Path), "stack", string(debug.Stack()))
 			http.Error(w, "internal server error", http.StatusInternalServerError)
 		}()
 		next.ServeHTTP(w, r)
@@ -98,8 +99,10 @@ func ClientIP(r *http.Request, trustProxy bool) string {
 	if trustProxy {
 		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
 			first, _, _ := strings.Cut(xff, ",")
-			if ip := strings.TrimSpace(first); ip != "" {
-				return ip
+			// Only a well-formed address is trusted: the value is used as a
+			// throttle key and in logs, and clients can send anything.
+			if ip, err := netip.ParseAddr(strings.TrimSpace(first)); err == nil {
+				return ip.String()
 			}
 		}
 	}
@@ -108,4 +111,17 @@ func ClientIP(r *http.Request, trustProxy bool) string {
 		return r.RemoteAddr
 	}
 	return host
+}
+
+// LoggablePath hides secrets that travel in the URL path: an invite code is a
+// bearer credential that lets whoever holds it join a collection.
+func LoggablePath(p string) string {
+	if strings.HasPrefix(p, "/invite/") {
+		rest := strings.TrimPrefix(p, "/invite/")
+		if _, tail, ok := strings.Cut(rest, "/"); ok {
+			return "/invite/{code}/" + tail
+		}
+		return "/invite/{code}"
+	}
+	return p
 }

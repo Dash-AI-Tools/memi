@@ -1,6 +1,8 @@
 package core
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"sync"
 	"time"
 )
@@ -23,6 +25,16 @@ func NewLimiter(max int, window time.Duration) *Limiter {
 // NewLoginLimiter returns the standard login throttle: 10 failures / 15 minutes.
 func NewLoginLimiter() *Limiter { return NewLimiter(10, 15*time.Minute) }
 
+// shortKey bounds the memory a key can pin: callers pass client-controlled
+// strings (emails, forwarded addresses), so long ones are replaced by a hash.
+func shortKey(key string) string {
+	if len(key) <= 128 {
+		return key
+	}
+	sum := sha256.Sum256([]byte(key))
+	return "sha256:" + hex.EncodeToString(sum[:])
+}
+
 // prune drops expired timestamps for key; caller holds mu.
 func (l *Limiter) prune(key string) []time.Time {
 	cutoff := l.now().Add(-l.window)
@@ -42,6 +54,7 @@ func (l *Limiter) prune(key string) []time.Time {
 
 // Blocked reports whether key has reached the failure limit.
 func (l *Limiter) Blocked(key string) bool {
+	key = shortKey(key)
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return len(l.prune(key)) >= l.max
@@ -49,6 +62,7 @@ func (l *Limiter) Blocked(key string) bool {
 
 // Fail records a failure for key.
 func (l *Limiter) Fail(key string) {
+	key = shortKey(key)
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.hits[key] = append(l.prune(key), l.now())
@@ -61,6 +75,7 @@ func (l *Limiter) Fail(key string) {
 
 // Reset clears key (call after a successful login).
 func (l *Limiter) Reset(key string) {
+	key = shortKey(key)
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	delete(l.hits, key)

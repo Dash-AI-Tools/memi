@@ -374,6 +374,13 @@ func (s *Service) UpdateEntry(ctx context.Context, actor Actor, entryID string, 
 		at = d
 	} else if explicit != nil {
 		at = *explicit
+	} else if oldT, err := ev.typeByKey(cur.Type); err == nil {
+		// The date came from the previous type's date field, which is now
+		// cleared or no longer the type's date field: the primary date falls
+		// back to the creation time.
+		if _, derived := ev.primaryDate(oldT, cur.Data); derived {
+			at = cur.CreatedAt
+		}
 	}
 	raw, _ := json.Marshal(data)
 	if _, err := s.pool.Exec(ctx, `

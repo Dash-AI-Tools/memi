@@ -14,6 +14,7 @@ import (
 	"unicode"
 
 	"github.com/Dash-AI-Tools/memi/internal/core"
+	"github.com/Dash-AI-Tools/memi/internal/server"
 )
 
 //go:embed templates/*.html
@@ -212,7 +213,7 @@ func (a *App) fail(w http.ResponseWriter, r *http.Request, err error) {
 	title, msg := "", ""
 	switch {
 	case !isCore:
-		a.log.Error("web handler error", "path", r.URL.Path, "err", err)
+		a.log.Error("web handler error", "path", server.LoggablePath(r.URL.Path), "err", err)
 		status, title, msg = http.StatusInternalServerError, "Something went wrong", "An unexpected error occurred. Please try again; if it keeps happening check the server logs."
 	case status == http.StatusNotFound:
 		title, msg = "Not found", "We could not find that page. It may not exist, or you may not have access to it."

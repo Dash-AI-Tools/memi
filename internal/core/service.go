@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -31,6 +32,9 @@ type Service struct {
 	pool *pgxpool.Pool
 	cfg  Config
 	now  func() time.Time // injectable clock; nil means time.Now
+
+	dummyOnce sync.Once
+	dummy     []byte
 }
 
 // NewService builds a Service over an already-migrated pool.
