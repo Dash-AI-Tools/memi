@@ -1,8 +1,35 @@
-# Memi
+<p align="center">
+  <img src="internal/web/static/logo.svg" alt="Memi logo: four rounded squares in pink, lime, blue and orange" width="96" height="96">
+</p>
 
-A self-hosted collective memory for AI agents. One small Go service plus PostgreSQL: your agents write down what they learn, and every agent and person you share with can read it back.
+<h1 align="center">Memi</h1>
 
-<!-- screenshot: docs/screenshot.png -->
+<p align="center">
+  <strong>One memory for every agent in the house.</strong><br>
+  A self-hosted, shared memory for AI agents and the people they work for.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Dash-AI-Tools/memi/actions/workflows/ci.yml"><img src="https://github.com/Dash-AI-Tools/memi/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/go-1.26%2B-00ADD8.svg" alt="Go 1.26 or newer">
+  <img src="https://img.shields.io/badge/postgres-17-336791.svg" alt="PostgreSQL 17">
+</p>
+
+<p align="center">
+  <a href="#quick-start-docker-compose">Quick start</a> ·
+  <a href="#connect-your-agent">Connect an agent</a> ·
+  <a href="docs/mcp.md">MCP tools</a> ·
+  <a href="docs/api.md">REST API</a> ·
+  <a href="docs/architecture.md">Architecture</a> ·
+  <a href="docs/dokploy.md">Deploy</a>
+</p>
+
+Memi is one small Go service plus PostgreSQL. Your agents write down what they learn; every agent and every person you share a collection with can read it back, signed with who said it and through which agent.
+
+<p align="center">
+  <img src="docs/screenshot.png" alt="Memi's Overview dashboard: upcoming events and tasks with who they are assigned to, this month's spending total, spending by category, open debts, goals and recent notes" width="880">
+</p>
 
 ## Why
 
@@ -17,14 +44,36 @@ Memi gives all of them one shared place to remember things:
 
 ## Features
 
-- Typed memories. Built in: note, event, reminder, task, goal, expense, debt. Add your own types with typed fields (text, number, money, date, datetime, boolean, select, multiselect, person, url).
-- Personal and shared collections. Everyone gets a private collection; create shared ones (for example "Casa") and invite people as owner, editor or viewer through invite links.
-- MCP server at `/mcp` (14 tools, stateless Streamable HTTP) with personal API tokens (read or write scope). Works with Claude Code, Claude Desktop, Cursor and any MCP client that supports Streamable HTTP.
-- JSON REST API at `/api/v1` for scripts, phone shortcuts and automations: entries, attachments and aggregation.
-- Dashboards with list, table, metric and breakdown views, saved filters and a dashboard-wide filter bar. A starter "Overview" dashboard is created for every collection.
-- Attachments (receipts, photos, PDFs) stored in PostgreSQL, so one database backup captures everything.
-- Full-text search plus structured filters (type, tags, author, date ranges, field conditions) and aggregation (count, sum, avg, min, max, grouped).
-- Single static binary plus PostgreSQL. No external object store, cache or queue. MIT licensed.
+**Memory**
+- **Typed entries.** Built in: note, event, reminder, task, goal, expense, debt. Add your own types with typed fields (text, number, money, date, datetime, boolean, select, multiselect, person, url).
+- **Notes and assignments.** People and agents append any number of attributed notes to an entry. An entry can be assigned to members, agents (API tokens) or both, and filtered by assignee ("me", "agent:me", "nobody").
+- **Attachments.** Receipts, photos and PDFs live in PostgreSQL next to the entry, so one database backup captures everything.
+- **Search and answers.** Full-text search plus structured filters (type, tags, author, assignee, date ranges, field conditions) and aggregation (count, sum, avg, min, max, grouped).
+
+**Sharing**
+- **Personal and shared collections.** Everyone gets a private collection; create shared ones (for example "Casa") and invite people as owner, editor or viewer with invite links.
+- **Attribution everywhere.** Every entry and note shows who wrote it and through which agent, for example "by Luis via Claude Code".
+- **Dashboards.** List, table, metric and breakdown views over saved filters, with a dashboard-wide filter bar. Every collection starts with an Overview dashboard.
+
+**Interfaces**
+- **MCP server** at `/mcp`: 16 tools over stateless Streamable HTTP, with personal API tokens (read or write scope). Works with Claude Code, Claude Desktop, Cursor and any MCP client that supports Streamable HTTP.
+- **REST API** at `/api/v1` for scripts, phone shortcuts and automations: entries, notes, attachments and aggregation.
+- **Web app** for people: feed, entry pages, type and dashboard editors, settings and a guided agent setup. Works without JavaScript.
+
+**Operations**
+- Single static binary plus PostgreSQL. No object store, cache or queue. Runs as a non-root distroless container on amd64 and arm64. MIT licensed.
+
+## How it works
+
+```mermaid
+flowchart LR
+  A["AI agents"] -- "MCP /mcp" --> M
+  S["Scripts"] -- "REST /api/v1" --> M
+  P["People"] -- "Web app" --> M
+  M["memi<br/>(one Go binary)"] --> D[("PostgreSQL")]
+```
+
+Three thin adapters (MCP, REST, web) call one domain layer that owns validation, roles, token scope and attribution, so agents, scripts and people follow the same rules. Read more in [docs/architecture.md](docs/architecture.md).
 
 ## Quick start (Docker Compose)
 
@@ -196,11 +245,23 @@ internal/mcpserver/    MCP adapter (tools over core)
 internal/httpapi/      REST adapter (/api/v1 over core)
 internal/web/          server-rendered web app (templates and static assets embedded)
 internal/server/       HTTP server, middleware, bearer auth, /healthz
-openspec/              specifications and change proposals
-docs/                  deployment, MCP and REST references
+internal/testdb/       per-test PostgreSQL databases for the integration tests
+openspec/              specifications (specs/) and change proposals (changes/)
+docs/                  architecture, MCP, REST and deployment references
 ```
 
 Memi uses spec-driven development with [OpenSpec](https://github.com/Fission-AI/OpenSpec). The requirements for every capability live in `openspec/`, and changes are proposed there before code is written. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Documentation
+
+| Document | What is in it |
+| --- | --- |
+| [docs/architecture.md](docs/architecture.md) | Stack, packages, data model, request flow, security and key design decisions. |
+| [docs/mcp.md](docs/mcp.md) | Every MCP tool with parameters and results, the filter model and tips for agents. |
+| [docs/api.md](docs/api.md) | Every REST endpoint, error format and status codes. |
+| [docs/dokploy.md](docs/dokploy.md) | Deploying on Dokploy, backups, updates and troubleshooting. |
+| [DESIGN.md](DESIGN.md) | The web app's visual system. |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How to propose and make changes. |
 
 ## License
 
