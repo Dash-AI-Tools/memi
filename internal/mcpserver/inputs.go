@@ -15,18 +15,19 @@ type whereIn struct {
 
 // filterIn is the shared filter model as tool arguments.
 type filterIn struct {
-	Query  string    `json:"query,omitempty" jsonschema:"Full-text query over titles, bodies and text fields. Supports quoted phrases, OR and -exclusion, for example: dentist -cancelled."`
-	Types  []string  `json:"types,omitempty" jsonschema:"Only these entry type keys (see list_types)."`
-	Tags   []string  `json:"tags,omitempty" jsonschema:"Only entries having all of these tags."`
-	Author string    `json:"author,omitempty" jsonschema:"Only entries created by this collection member: their name, or me for yourself."`
-	Range  string    `json:"range,omitempty" jsonschema:"Relative date range over the entry's primary date: today, yesterday, this_week, last_week, this_month, last_month, this_year, last_7d, last_30d, next_7d, next_30d, upcoming (from now on), past (before now). Weeks start Monday; days are in the collection timezone. Use from/to instead for explicit dates."`
-	From   string    `json:"from,omitempty" jsonschema:"Earliest primary date, inclusive: YYYY-MM-DD or RFC 3339 datetime."`
-	To     string    `json:"to,omitempty" jsonschema:"Latest primary date, inclusive (a date covers the whole day): YYYY-MM-DD or RFC 3339 datetime."`
-	Where  []whereIn `json:"where,omitempty" jsonschema:"Conditions on type fields, all of which must hold, for example [{field: done, op: neq, value: true}]."`
+	Query    string    `json:"query,omitempty" jsonschema:"Full-text query over titles, bodies and text fields. Supports quoted phrases, OR and -exclusion, for example: dentist -cancelled."`
+	Types    []string  `json:"types,omitempty" jsonschema:"Only these entry type keys (see list_types)."`
+	Tags     []string  `json:"tags,omitempty" jsonschema:"Only entries having all of these tags."`
+	Author   string    `json:"author,omitempty" jsonschema:"Only entries created by this collection member: their name, or me for yourself."`
+	Assignee string    `json:"assignee,omitempty" jsonschema:"Only entries assigned to this person (me, a name or email) or agent (agent:<token name>, or agent:me for yourself); nobody for unassigned entries."`
+	Range    string    `json:"range,omitempty" jsonschema:"Relative date range over the entry's primary date: today, yesterday, this_week, last_week, this_month, last_month, this_year, last_7d, last_30d, next_7d, next_30d, upcoming (from now on), past (before now). Weeks start Monday; days are in the collection timezone. Use from/to instead for explicit dates."`
+	From     string    `json:"from,omitempty" jsonschema:"Earliest primary date, inclusive: YYYY-MM-DD or RFC 3339 datetime."`
+	To       string    `json:"to,omitempty" jsonschema:"Latest primary date, inclusive (a date covers the whole day): YYYY-MM-DD or RFC 3339 datetime."`
+	Where    []whereIn `json:"where,omitempty" jsonschema:"Conditions on type fields, all of which must hold, for example [{field: done, op: neq, value: true}]."`
 }
 
 func (f filterIn) toCore() core.Filter {
-	out := core.Filter{Query: f.Query, Types: f.Types, Tags: f.Tags, Author: f.Author, Range: f.Range, From: f.From, To: f.To}
+	out := core.Filter{Query: f.Query, Types: f.Types, Tags: f.Tags, Author: f.Author, Assignee: f.Assignee, Range: f.Range, From: f.From, To: f.To}
 	for _, w := range f.Where {
 		out.Where = append(out.Where, core.Where{Field: w.Field, Op: w.Op, Value: w.Value})
 	}
@@ -61,12 +62,13 @@ type saveTypeIn struct {
 
 type rememberIn struct {
 	collectionArg
-	Type  string         `json:"type" jsonschema:"Entry type key from list_types, for example expense or note. Choose the most specific type."`
-	Title string         `json:"title,omitempty" jsonschema:"Short title (max 300 characters). Give a title or a body."`
-	Body  string         `json:"body,omitempty" jsonschema:"Free text details (markdown allowed)."`
-	Data  map[string]any `json:"data,omitempty" jsonschema:"The type's attributes keyed by field key, for example {amount: 23.1, category: health}. Required fields of the type must be present; select values must be one of the field's options."`
-	Tags  []string       `json:"tags,omitempty" jsonschema:"Free-form topic tags, lowercase, for example [health, trip-2026]."`
-	Date  string         `json:"date,omitempty" jsonschema:"Primary date as YYYY-MM-DD or RFC 3339 datetime. Sets the type's date field when it has one; defaults to now."`
+	Type      string         `json:"type" jsonschema:"Entry type key from list_types, for example expense or note. Choose the most specific type."`
+	Title     string         `json:"title,omitempty" jsonschema:"Short title (max 300 characters). Give a title or a body."`
+	Body      string         `json:"body,omitempty" jsonschema:"Free text details (markdown allowed)."`
+	Data      map[string]any `json:"data,omitempty" jsonschema:"The type's attributes keyed by field key, for example {amount: 23.1, category: health}. Required fields of the type must be present; select values must be one of the field's options."`
+	Tags      []string       `json:"tags,omitempty" jsonschema:"Free-form topic tags, lowercase, for example [health, trip-2026]."`
+	Date      string         `json:"date,omitempty" jsonschema:"Primary date as YYYY-MM-DD or RFC 3339 datetime. Sets the type's date field when it has one; defaults to now."`
+	Assignees []string       `json:"assignees,omitempty" jsonschema:"Who should act on the entry: people (me, a member name, email or user id) and agents (agent: plus an API token name, for example agent:Claude on laptop, or agent:me for yourself)."`
 }
 
 type searchIn struct {
@@ -82,13 +84,23 @@ type idIn struct {
 }
 
 type updateEntryIn struct {
-	ID    string         `json:"id" jsonschema:"Entry id (uuid)."`
-	Type  *string        `json:"type,omitempty" jsonschema:"Change the entry type key; the merged data is revalidated against the new type."`
-	Title *string        `json:"title,omitempty" jsonschema:"New title."`
-	Body  *string        `json:"body,omitempty" jsonschema:"New body (replaces the old one; empty string clears it)."`
-	Data  map[string]any `json:"data,omitempty" jsonschema:"Data keys to change. They are merged into the existing data; a null value clears that field."`
-	Tags  *[]string      `json:"tags,omitempty" jsonschema:"Replaces all tags; an empty list removes them."`
-	Date  *string        `json:"date,omitempty" jsonschema:"New primary date, YYYY-MM-DD or RFC 3339 datetime."`
+	ID        string         `json:"id" jsonschema:"Entry id (uuid)."`
+	Type      *string        `json:"type,omitempty" jsonschema:"Change the entry type key; the merged data is revalidated against the new type."`
+	Title     *string        `json:"title,omitempty" jsonschema:"New title."`
+	Body      *string        `json:"body,omitempty" jsonschema:"New body (replaces the old one; empty string clears it)."`
+	Data      map[string]any `json:"data,omitempty" jsonschema:"Data keys to change. They are merged into the existing data; a null value clears that field."`
+	Tags      *[]string      `json:"tags,omitempty" jsonschema:"Replaces all tags; an empty list removes them."`
+	Date      *string        `json:"date,omitempty" jsonschema:"New primary date, YYYY-MM-DD or RFC 3339 datetime."`
+	Assignees *[]string      `json:"assignees,omitempty" jsonschema:"Replaces the whole assignee set; an empty list unassigns everyone. Who should act on the entry: people (me, a member name, email or user id) and agents (agent: plus an API token name, for example agent:Claude on laptop, or agent:me for yourself)."`
+}
+
+type annotateIn struct {
+	EntryID string `json:"entry_id" jsonschema:"Id of the entry to annotate."`
+	Text    string `json:"text" jsonschema:"The note, plain text up to 10000 characters, for example: Paid by card, receipt attached."`
+}
+
+type annotationIDIn struct {
+	ID string `json:"id" jsonschema:"Annotation id (from get_entry)."`
 }
 
 type attachIn struct {

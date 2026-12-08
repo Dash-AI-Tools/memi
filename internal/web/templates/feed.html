@@ -8,31 +8,41 @@
     <div class="cluster">
       {{with .Overview}}<a class="btn" href="{{collURL $.Collection "dashboards" .}}">Overview</a>{{else}}<a class="btn" href="{{collURL .Collection "dashboards"}}">Dashboards</a>{{end}}
       {{if canEdit .Collection.Role}}<details class="menu menu-right new-entry">
-        <summary class="btn btn-primary">New entry</summary>
+        <summary class="btn btn-primary" aria-keyshortcuts="n">New entry</summary>
         <div class="menu-panel">
           <div class="menu-label">Pick a type</div>
-          {{range .Types}}<a href="{{collURL $.Collection "entries" "new"}}?type={{.Key}}"><span aria-hidden="true">{{.Icon}}</span> {{.Name}}</a>
+          <a href="{{collURL $.Collection "entries" "new"}}">All types <kbd class="js-kbd" title="Keyboard shortcut">N</kbd></a>
+          <hr>
+          {{range .Types}}<a href="{{collURL $.Collection "entries" "new"}}?type={{.Key}}"><span class="entry-ico hue-{{hue .Key}}" aria-hidden="true">{{.Icon}}</span> {{.Name}}</a>
           {{end}}
         </div>
       </details>{{end}}
     </div>
   </div>
 
-  <form class="card filters" method="get" action="{{collURL .Collection}}" role="search" aria-label="Filter entries">
+
+  <div class="feed-layout">
+  <aside class="feed-side" aria-label="Search and filter">
+  <details class="card filters filters-fold" data-side-open{{if or .Filtered .Form.Failed}} data-keep-open{{end}} open>
+  <summary aria-keyshortcuts="/">Search and filter{{if .Filtered}} <span class="badge badge-pink">on</span>{{end}}<kbd class="js-kbd" title="Keyboard shortcut">/</kbd></summary>
+  <form method="get" action="{{collURL .Collection}}" role="search" aria-label="Filter entries">
     {{template "formmsg" .Form}}
     <div class="filter-grid">
-      <div class="field"><label for="f-q">Search</label><input class="input" id="f-q" type="search" name="q" value="{{.Form.Val "q"}}" placeholder="Words in title, notes or fields"></div>
+      <div class="field span-2"><label for="f-q">Search</label><input class="input" id="f-q" type="search" name="q" value="{{.Form.Val "q"}}" placeholder="Words in title, notes or fields"></div>
       {{template "select" (dict "F" .Form "Name" "type" "Label" "Type" "Options" .TypeOptions)}}
       <div class="field"><label for="f-tag">Tag</label><input class="input" id="f-tag" name="tag" value="{{.Form.Val "tag"}}" placeholder="e.g. vacation"></div>
       {{template "select" (dict "F" .Form "Name" "author" "Label" "Author" "Options" .AuthorOptions)}}
-      {{template "select" (dict "F" .Form "Name" "range" "Label" "When" "Options" .RangeOptions)}}
+      {{template "select" (dict "F" .Form "Name" "assignee" "Label" "Assigned to" "Options" .AssigneeOptions)}}
+      <div class="span-2">{{template "select" (dict "F" .Form "Name" "range" "Label" "When" "Options" .RangeOptions)}}</div>
       <div class="field"><label for="f-from">From</label><input class="input" id="f-from" type="date" name="from" value="{{.Form.Val "from"}}"{{template "fielddesc" (dict "F" .Form "Name" "from")}}>{{template "fieldnote" (dict "F" .Form "Name" "from" "Label" "From")}}</div>
       <div class="field"><label for="f-to">To</label><input class="input" id="f-to" type="date" name="to" value="{{.Form.Val "to"}}"{{template "fielddesc" (dict "F" .Form "Name" "to")}}>{{template "fieldnote" (dict "F" .Form "Name" "to" "Label" "To")}}</div>
     </div>
     <div class="form-actions"><button class="btn btn-primary" type="submit">Apply filters</button>{{if .Filtered}}<a class="btn btn-ghost" href="{{collURL .Collection}}">Clear</a>{{end}}</div>
   </form>
+  </details>
+  </aside>
 
-  <section class="card" aria-labelledby="h-entries">
+  <section class="card feed-main" aria-labelledby="h-entries">
     <h2 id="h-entries">Entries{{if .Total}} <span class="muted small">({{.From}}-{{.To}} of {{.Total}})</span>{{end}}</h2>
     {{if .Rows}}
     <ul class="rows entries">
@@ -40,8 +50,8 @@
       {{end}}
     </ul>
     {{if or .Prev .Next}}<nav class="pager" aria-label="Pagination">
-      {{if .Prev}}<a class="btn btn-sm" rel="prev" href="{{.Prev}}">&larr; Newer</a>{{else}}<span></span>{{end}}
-      {{if .Next}}<a class="btn btn-sm" rel="next" href="{{.Next}}">Older &rarr;</a>{{end}}
+      {{if .Prev}}<a class="btn btn-sm prev" rel="prev" href="{{.Prev}}">Newer</a>{{else}}<span></span>{{end}}
+      {{if .Next}}<a class="btn btn-sm next" rel="next" href="{{.Next}}">Older</a>{{end}}
     </nav>{{end}}
     {{else if .Form.Failed}}
     <div class="empty"><h3>Those filters did not work</h3><p>Fix the problems above and try again.</p></div>
@@ -50,9 +60,11 @@
     {{else}}
     <div class="empty">
       <h3>Nothing remembered yet</h3>
-      <p>{{if canEdit .Collection.Role}}Add the first entry yourself with <strong>New entry</strong>, or c{{else}}C{{end}}onnect an agent with an <a href="/app/tokens">API token</a> and ask it to remember something.</p>
+      <p>Connect an agent and tell it something worth keeping. It shows up here, signed with your name.{{if canEdit .Collection.Role}} You can also add one yourself with <strong>New entry</strong>.{{end}}</p>
+      <p><a class="btn btn-primary" href="/app/start">Connect an agent</a></p>
     </div>
     {{end}}
   </section>
+  </div>
 </div>
 {{end}}

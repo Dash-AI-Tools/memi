@@ -4,6 +4,7 @@
     <div><h1>Settings</h1><p class="muted">{{.Collection.Name}}{{if .Collection.IsPersonal}} · personal, private to you{{end}}</p></div>
   </div>
 
+  <div class="split">
   <div class="stack-lg">
   {{if .IsOwner}}
   <section class="card" aria-labelledby="h-general">
@@ -14,7 +15,7 @@
       {{template "textarea" (dict "F" .Form "Name" "description" "Label" "Description" "Optional" true "Max" 1000)}}
       <div class="field-row">
         {{template "select" (dict "F" .Form "Name" "timezone" "Label" "Timezone" "Options" .Zones "Hint" "Dates and relative ranges such as \"this week\" follow this zone.")}}
-        {{template "field" (dict "F" .Form "Name" "currency" "Label" "Currency" "Max" 3 "Hint" "ISO code, e.g. EUR, USD, MXN.")}}
+        {{template "field" (dict "F" .Form "Name" "currency" "Label" "Currency" "Max" 3 "Short" true "Hint" "ISO code, e.g. EUR, USD, MXN.")}}
       </div>
       <div class="form-actions"><button class="btn btn-primary" type="submit">Save settings</button></div>
     </form>
@@ -22,15 +23,17 @@
   {{else}}
   <section class="card" aria-labelledby="h-general">
     <h2 id="h-general">About this collection</h2>
-    <dl class="stack">
-      {{with .Collection.Description}}<div><dt class="muted small">Description</dt><dd style="margin:0">{{.}}</dd></div>{{end}}
-      <div><dt class="muted small">Timezone and currency</dt><dd style="margin:0">{{.Collection.Timezone}} · {{.Collection.Currency}}</dd></div>
-      <div><dt class="muted small">Your role</dt><dd style="margin:0"><span class="badge badge-teal">{{.Collection.Role}}</span></dd></div>
+    <dl class="stack dl-tight">
+      {{with .Collection.Description}}<div><dt class="muted small">Description</dt><dd>{{.}}</dd></div>{{end}}
+      <div><dt class="muted small">Timezone and currency</dt><dd>{{.Collection.Timezone}} · {{.Collection.Currency}}</dd></div>
+      <div><dt class="muted small">Your role</dt><dd><span class="badge badge-pink">{{.Collection.Role}}</span></dd></div>
     </dl>
     <p class="muted small">Only owners can change settings.</p>
   </section>
   {{end}}
+  </div>
 
+  <div class="stack-lg">
   <section class="card" aria-labelledby="h-members">
     <h2 id="h-members">Members <span class="muted small">({{len .Members}})</span></h2>
     <ul class="rows">
@@ -40,7 +43,7 @@
         {{if and $.IsOwner (not $.Collection.IsPersonal)}}
           <form method="post" action="{{collURL $.Collection "members" .UserID "role"}}" class="cluster">
             <label class="sr-only" for="role-{{.UserID}}">Role of {{.Name}}</label>
-            <select class="select" id="role-{{.UserID}}" name="role" style="width:auto;min-height:2.2rem">
+            <select class="select role-select" id="role-{{.UserID}}" name="role">
               <option value="owner"{{if eq (role .Role) "owner"}} selected{{end}}>Owner</option>
               <option value="editor"{{if eq (role .Role) "editor"}} selected{{end}}>Editor</option>
               <option value="viewer"{{if eq (role .Role) "viewer"}} selected{{end}}>Viewer</option>
@@ -49,11 +52,19 @@
           </form>
           {{if ne .UserID $.User.ID}}<form method="post" action="{{collURL $.Collection "members" .UserID "remove"}}" data-confirm="Remove {{.Name}} from this collection?">
             <button class="btn btn-sm btn-danger" type="submit">Remove</button></form>{{end}}
-        {{else}}<span class="badge{{if eq (role .Role) "owner"}} badge-teal{{end}}">{{.Role}}</span>{{end}}
+        {{else}}<span class="badge{{if eq (role .Role) "owner"}} badge-pink{{end}}">{{.Role}}</span>{{end}}
       </li>
     {{end}}
     </ul>
   </section>
+
+  {{if .Collection.IsPersonal}}
+  <section class="card" aria-labelledby="h-share">
+    <h2 id="h-share">Share with your household</h2>
+    <p class="muted">This collection is only yours. To share memories, make a shared collection and invite the people you live with; their agents write to it too.</p>
+    <a class="btn" href="/app/collections/new">New shared collection</a>
+  </section>
+  {{end}}
 
   {{if and .IsOwner (not .Collection.IsPersonal)}}
   <section class="card" aria-labelledby="h-invite">
@@ -76,11 +87,11 @@
         <button class="btn btn-primary" type="submit">Create invite link</button>
       </div>
     </form>
-    <h3 style="margin-top:1.5rem">Pending invites</h3>
+    <h3 class="sub-h">Pending invites</h3>
     {{if .Invites}}
     <ul class="rows">
       {{range .Invites}}<li>
-        <div class="grow"><span class="badge badge-teal">{{.Role}}</span> <span class="muted small">created {{ago .CreatedAt}} · expires {{date .ExpiresAt}}</span></div>
+        <div class="grow"><span class="badge badge-pink">{{.Role}}</span> <span class="muted small">created {{ago .CreatedAt}} · expires {{date .ExpiresAt}}</span></div>
         <form method="post" action="{{collURL $.Collection "invites" .ID "revoke"}}" data-confirm="Revoke this invite link?"><button class="btn btn-sm btn-danger" type="submit">Revoke</button></form>
       </li>{{end}}
     </ul>
@@ -106,6 +117,7 @@
     {{end}}
   </section>
   {{end}}
+  </div>
   </div>
 </div>
 {{end}}

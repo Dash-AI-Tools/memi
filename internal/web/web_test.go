@@ -163,7 +163,7 @@ func TestSignupLogoutFlow(t *testing.T) {
 	}
 	r := b.signup("Ana", "ana@example.com")
 	wantStatus(t, r, 303)
-	if r.Header.Get("Location") != "/app" {
+	if r.Header.Get("Location") != "/app/start" { // new accounts land on the guide
 		t.Errorf("redirect = %q", r.Header.Get("Location"))
 	}
 	var cookie *http.Cookie
@@ -176,7 +176,8 @@ func TestSignupLogoutFlow(t *testing.T) {
 		t.Fatalf("session cookie wrong: %+v", cookie)
 	}
 
-	home := b.follow(r) // /app -> personal collection
+	wantBody(t, b.follow(r), "Connect your first agent")
+	home := b.get("/app") // /app -> personal collection
 	wantStatus(t, home, 303)
 	page := b.follow(home)
 	wantStatus(t, page, 200)
@@ -518,7 +519,7 @@ func TestLanding(t *testing.T) {
 	e := newEnv(t, true)
 	out := e.browser().get("/")
 	wantStatus(t, out, 200)
-	wantBody(t, out, "A shared memory for your", "Sign in", "Sign up",
+	wantBody(t, out, "One memory for every agent", "Sign in", "Create your memory",
 		`claude mcp add --transport http memi http://memi.test:8080/mcp --header "Authorization: Bearer memi_..."`,
 		"docker compose up -d --build", "Dokploy", "https://github.com/Dash-AI-Tools/memi", "MIT")
 	wantNoBody(t, out, "Open app")
@@ -532,7 +533,7 @@ func TestLanding(t *testing.T) {
 
 	closed := newEnv(t, false).browser().get("/")
 	wantBody(t, closed, "Sign in")
-	wantNoBody(t, closed, ">Sign up<", "Create your memory")
+	wantNoBody(t, closed, "Create your memory", `href="/signup"`)
 }
 
 func TestStaticErrorsAndMethods(t *testing.T) {

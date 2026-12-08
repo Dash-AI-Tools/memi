@@ -107,14 +107,14 @@ func TestPersonAmbiguousName(t *testing.T) {
 	mustOK(t, err)
 	_, err = f.s.AcceptInvite(f.ctx, otherA, code)
 	mustOK(t, err)
-	_, err = f.s.CreateEntry(f.ctx, f.ana, f.casa.ID, CreateEntryInput{Type: "task", Title: "x", Data: map[string]any{"assignee": "Luis"}})
-	msg := fieldErr(t, err, "assignee")
+	_, err = f.s.CreateEntry(f.ctx, f.ana, f.casa.ID, CreateEntryInput{Type: "expense", Title: "x", Data: map[string]any{"amount": 1, "paid_by": "Luis"}})
+	msg := fieldErr(t, err, "paid_by")
 	if !strings.Contains(msg, other.Email) || !strings.Contains(msg, f.luisUser.Email) {
 		t.Fatalf("should list emails: %s", msg)
 	}
-	e, err := f.s.CreateEntry(f.ctx, f.ana, f.casa.ID, CreateEntryInput{Type: "task", Title: "x", Data: map[string]any{"assignee": other.Email}})
+	e, err := f.s.CreateEntry(f.ctx, f.ana, f.casa.ID, CreateEntryInput{Type: "expense", Title: "x", Data: map[string]any{"amount": 1, "paid_by": other.Email}})
 	mustOK(t, err)
-	if e.Data["assignee"] != other.ID || e.People[other.ID] != "Luis" {
+	if e.Data["paid_by"] != other.ID || e.People[other.ID] != "Luis" {
 		t.Fatalf("%+v %+v", e.Data, e.People)
 	}
 }

@@ -41,6 +41,8 @@ type Entry struct {
 	CreatedAt       time.Time         `json:"created_at"`
 	UpdatedAt       time.Time         `json:"updated_at"`
 	AttachmentCount int               `json:"attachment_count"`
+	AnnotationCount int               `json:"annotation_count"`
+	Assignees       []Assignee        `json:"assignees"`
 	People          map[string]string `json:"people,omitempty"`
 }
 
@@ -54,6 +56,9 @@ type CreateEntryInput struct {
 	Data  map[string]any `json:"data,omitempty"`
 	Tags  []string       `json:"tags,omitempty"`
 	Date  string         `json:"date,omitempty"`
+	// Assignees are people ("me", email, name or user id) and agents
+	// ("agent:" plus a token name or id, or "agent:me").
+	Assignees []string `json:"assignees,omitempty"`
 }
 
 // UpdateEntryInput holds optional changes; nil/absent fields are untouched.
@@ -65,12 +70,15 @@ type UpdateEntryInput struct {
 	Data  map[string]any `json:"data,omitempty"`
 	Tags  *[]string      `json:"tags,omitempty"`
 	Date  *string        `json:"date,omitempty"`
+	// Assignees replaces the assignee set; an empty list clears it.
+	Assignees *[]string `json:"assignees,omitempty"`
 }
 
 const entrySelect = `SELECT e.id, e.collection_id, t.key, t.name, t.icon, t.fields, e.title, e.body, e.data, e.tags, e.at,
 	coalesce(e.created_by::text, ''), coalesce(cu.name, ''), e.created_via, coalesce(e.token_id::text, ''),
 	coalesce(e.updated_by::text, ''), coalesce(uu.name, ''), e.created_at, e.updated_at,
-	(SELECT count(*) FROM attachments a WHERE a.entry_id = e.id)
+	(SELECT count(*) FROM attachments a WHERE a.entry_id = e.id),
+	(SELECT count(*) FROM entry_annotations n WHERE n.entry_id = e.id)
 	FROM entries e JOIN entry_types t ON t.id = e.type_id
 	LEFT JOIN users cu ON cu.id = e.created_by LEFT JOIN users uu ON uu.id = e.updated_by`
 
@@ -87,7 +95,7 @@ func collectEntries(ctx context.Context, q querier, sql string, args ...any) ([]
 		var raw []byte
 		if err := rows.Scan(&e.ID, &e.CollectionID, &e.Type, &e.TypeName, &e.TypeIcon, &raw, &e.Title, &e.Body, &e.Data,
 			&e.Tags, &e.At, &e.CreatedBy, &e.AuthorName, &e.CreatedVia, &e.TokenID, &e.UpdatedBy, &e.UpdatedByName,
-			&e.CreatedAt, &e.UpdatedAt, &e.AttachmentCount); err != nil {
+			&e.CreatedAt, &e.UpdatedAt, &e.AttachmentCount, &e.AnnotationCount); err != nil {
 			return nil, err
 		}
 		var fields []FieldDef
@@ -107,7 +115,10 @@ func collectEntries(ctx context.Context, q querier, sql string, args ...any) ([]
 		return nil, err
 	}
 	rows.Close()
-	return out, fillPeople(ctx, q, out, defs)
+	if err := fillPeople(ctx, q, out, defs); err != nil {
+		return nil, err
+	}
+	return out, fillAssignees(ctx, q, out)
 }
 
 // fillPeople resolves user ids stored in person fields to display names.
@@ -254,6 +265,10 @@ func (s *Service) CreateEntry(ctx context.Context, actor Actor, collectionID str
 	if err != nil {
 		return nil, err
 	}
+	assignees, err := ev.resolveAssignees(ctx, in.Assignees)
+	if err != nil {
+		return nil, err
+	}
 	at := ev.now
 	if d, ok := ev.primaryDate(t, data); ok {
 		at = d
@@ -262,10 +277,15 @@ func (s *Service) CreateEntry(ctx context.Context, actor Actor, collectionID str
 	}
 	raw, _ := json.Marshal(data)
 	var id string
-	err = s.pool.QueryRow(ctx, `
-		INSERT INTO entries (collection_id, type_id, title, body, data, tags, at, created_by, token_id, created_via, updated_by)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $8) RETURNING id`,
-		col.ID, t.ID, title, body, raw, tags, at, actor.UserID, nullIfEmpty(actor.TokenID), actor.Via()).Scan(&id)
+	err = s.inTx(ctx, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, `
+			INSERT INTO entries (collection_id, type_id, title, body, data, tags, at, created_by, token_id, created_via, updated_by)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $8) RETURNING id`,
+			col.ID, t.ID, title, body, raw, tags, at, actor.UserID, nullIfEmpty(actor.TokenID), actor.Via()).Scan(&id); err != nil {
+			return err
+		}
+		return setAssignees(ctx, tx, id, assignees)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -369,6 +389,12 @@ func (s *Service) UpdateEntry(ctx context.Context, actor Actor, entryID string, 
 	if err != nil {
 		return nil, err
 	}
+	var assignees []assigneeRef
+	if in.Assignees != nil {
+		if assignees, err = ev.resolveAssignees(ctx, *in.Assignees); err != nil {
+			return nil, err
+		}
+	}
 	at := cur.At
 	if d, ok := ev.primaryDate(t, data); ok {
 		at = d
@@ -383,16 +409,26 @@ func (s *Service) UpdateEntry(ctx context.Context, actor Actor, entryID string, 
 		}
 	}
 	raw, _ := json.Marshal(data)
-	if _, err := s.pool.Exec(ctx, `
-		UPDATE entries SET type_id = $2, title = $3, body = $4, data = $5, tags = $6, at = $7,
-			updated_by = $8, updated_at = now() WHERE id = $1`,
-		entryID, t.ID, title, body, raw, tags, at, actor.UserID); err != nil {
+	err = s.inTx(ctx, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `
+			UPDATE entries SET type_id = $2, title = $3, body = $4, data = $5, tags = $6, at = $7,
+				updated_by = $8, updated_at = now() WHERE id = $1`,
+			entryID, t.ID, title, body, raw, tags, at, actor.UserID); err != nil {
+			return err
+		}
+		if in.Assignees == nil {
+			return nil
+		}
+		return setAssignees(ctx, tx, entryID, assignees)
+	})
+	if err != nil {
 		return nil, err
 	}
 	return s.entryByID(ctx, entryID)
 }
 
-// DeleteEntry permanently removes an entry and its attachments (editor role).
+// DeleteEntry permanently removes an entry with its attachments, annotations
+// and assignees (editor role).
 func (s *Service) DeleteEntry(ctx context.Context, actor Actor, entryID string) error {
 	if _, err := s.authorizeEntry(ctx, actor, entryID, RoleEditor); err != nil {
 		return err

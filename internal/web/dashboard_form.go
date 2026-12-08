@@ -24,11 +24,13 @@ type viewForm struct {
 	Title, Kind, Width                                string
 	Types                                             []string
 	Range, From, To, Tags, Query, Author, Sort, Limit string
+	Assignee                                          string
 	Columns, Op, Field, GroupBy                       string
 	Where                                             []whereRow
 	Remove                                            bool
 	Err                                               string
-	AuthorOpts                                        []Option
+	Spare                                             bool // the padded blank view at the end of a non-empty form
+	AuthorOpts, AssigneeOpts                          []Option
 }
 
 func (v viewForm) HasType(k string) bool {
@@ -42,7 +44,7 @@ func (v viewForm) HasType(k string) bool {
 
 func (v viewForm) blank() bool {
 	if v.Title != "" || len(v.Types) > 0 || v.Range != "" || v.From != "" || v.To != "" || v.Tags != "" || v.Query != "" ||
-		v.Author != "" || v.Sort != "" || v.Limit != "" || v.Columns != "" || v.Op != "" || v.Field != "" || v.GroupBy != "" {
+		v.Author != "" || v.Assignee != "" || v.Sort != "" || v.Limit != "" || v.Columns != "" || v.Op != "" || v.Field != "" || v.GroupBy != "" {
 		return false
 	}
 	for _, w := range v.Where {
@@ -59,7 +61,8 @@ func fromView(v core.View) viewForm {
 	vf := viewForm{
 		Title: v.Title, Kind: v.Kind, Width: v.Width, Types: v.Filter.Types, Range: v.Filter.Range, From: v.Filter.From,
 		To: v.Filter.To, Tags: strings.Join(v.Filter.Tags, ", "), Query: v.Filter.Query, Author: v.Filter.Author,
-		Sort: v.Filter.Sort, Columns: strings.Join(v.Columns, ", "), Op: v.Op, Field: v.Field, GroupBy: v.GroupBy,
+		Assignee: v.Filter.Assignee,
+		Sort:     v.Filter.Sort, Columns: strings.Join(v.Columns, ", "), Op: v.Op, Field: v.Field, GroupBy: v.GroupBy,
 	}
 	if vf.Width == "" {
 		vf.Width = core.WidthFull
@@ -84,7 +87,8 @@ func (v viewForm) toView() (core.View, string) {
 		Title: strings.TrimSpace(v.Title), Kind: v.Kind, Width: v.Width, Columns: splitList(v.Columns),
 		Op: v.Op, Field: strings.TrimSpace(v.Field), GroupBy: strings.TrimSpace(v.GroupBy),
 		Filter: core.Filter{Types: v.Types, Range: v.Range, From: strings.TrimSpace(v.From), To: strings.TrimSpace(v.To),
-			Tags: splitList(v.Tags), Query: strings.TrimSpace(v.Query), Author: v.Author, Sort: v.Sort},
+			Tags: splitList(v.Tags), Query: strings.TrimSpace(v.Query), Author: v.Author,
+			Assignee: v.Assignee, Sort: v.Sort},
 	}
 	msg := ""
 	if s := strings.TrimSpace(v.Limit); s != "" {
@@ -181,6 +185,8 @@ func parseViewForms(r *http.Request) []viewForm {
 			vf.Query = val
 		case "author":
 			vf.Author = val
+		case "assignee":
+			vf.Assignee = val
 		case "sort":
 			vf.Sort = val
 		case "limit":
@@ -288,6 +294,11 @@ func (a *App) renderDashboardForm(w http.ResponseWriter, r *http.Request, c *cor
 		a.fail(w, r, err)
 		return
 	}
+	agents, err := a.svc.ListAgents(ctx, actor, c.ID)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
 	keySet := map[string]bool{}
 	var fieldKeys, numeric []string
 	for _, t := range types {
@@ -304,14 +315,18 @@ func (a *App) renderDashboardForm(w http.ResponseWriter, r *http.Request, c *cor
 	sort.Strings(fieldKeys)
 	// Pad for no-JS use: one blank view, two blank conditions per view.
 	views := append([]viewForm{}, df.Views...)
-	views = append(views, newViewForm())
+	spare := newViewForm()
+	spare.Spare = len(df.Views) > 0
+	views = append(views, spare)
 	for i := range views {
 		views[i].I = i
 		views[i].Where = append(append([]whereRow{}, views[i].Where...), whereRow{Op: "eq"}, whereRow{Op: "eq"})
 		views[i].AuthorOpts = authorOptionsFor(members, views[i].Author)
+		views[i].AssigneeOpts = assigneeOptions(members, agents, "Anyone", "Me (whoever views it)", views[i].Assignee)
 	}
 	blank := newViewForm()
 	blank.AuthorOpts = authorOptionsFor(members, "")
+	blank.AssigneeOpts = assigneeOptions(members, agents, "Anyone", "Me (whoever views it)", "")
 	title := "New dashboard"
 	action := collPath(c, "dashboards", "new")
 	if df.Dashboard != nil {

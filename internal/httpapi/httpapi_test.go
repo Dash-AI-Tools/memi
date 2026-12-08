@@ -288,3 +288,49 @@ func TestAggregate(t *testing.T) {
 	errOf(t, e.json("POST", "/api/v1/aggregate", e.read, map[string]any{"op": "sum"}), 422, "validation")
 	errOf(t, e.json("POST", "/api/v1/aggregate", e.read, map[string]any{"op": "median"}), 422, "validation")
 }
+
+func TestAnnotationsAndAssignees(t *testing.T) {
+	e := newEnv(t)
+	made := decode(t, e.json("POST", "/api/v1/entries", e.write, map[string]any{
+		"type": "task", "title": "Renew passport", "assignees": []string{"me", "agent:phone"}}), 201)
+	id := made["id"].(string)
+	as, _ := made["assignees"].([]any)
+	if len(as) != 2 || as[1].(map[string]any)["kind"] != "agent" || as[1].(map[string]any)["owner"] != "Ana" {
+		t.Fatalf("assignees = %v", made["assignees"])
+	}
+
+	n1 := decode(t, e.json("POST", "/api/v1/entries/"+id+"/annotations", e.write, map[string]any{"text": "Photos taken"}), 201)
+	decode(t, e.json("POST", "/api/v1/entries/"+id+"/annotations", e.write, map[string]any{"text": "Form sent"}), 201)
+	if n1["created_via"] != "phone" || n1["author_name"] != "Ana" || n1["text"] != "Photos taken" {
+		t.Fatalf("note = %v", n1)
+	}
+	errOf(t, e.json("POST", "/api/v1/entries/"+id+"/annotations", e.write, map[string]any{"text": " "}), 422, "validation")
+	errOf(t, e.json("POST", "/api/v1/entries/"+id+"/annotations", e.read, map[string]any{"text": "x"}), 403, "forbidden")
+	errOf(t, e.json("POST", "/api/v1/entries/"+id+"/annotations", e.write, map[string]any{"note": "x"}), 422, "validation")
+
+	got := decode(t, e.json("GET", "/api/v1/entries/"+id, e.read, nil), 200)
+	notes, _ := got["annotations"].([]any)
+	if len(notes) != 2 || got["annotation_count"].(float64) != 2 || notes[0].(map[string]any)["text"] != "Photos taken" {
+		t.Fatalf("entry = %v", got)
+	}
+
+	list := decode(t, e.json("GET", "/api/v1/entries?assignee=agent:me", e.write, nil), 200)
+	if list["total"].(float64) != 1 {
+		t.Fatalf("assignee filter = %v", list)
+	}
+	list = decode(t, e.json("GET", "/api/v1/entries?assignee=nobody", e.write, nil), 200)
+	if list["total"].(float64) != 0 {
+		t.Fatalf("nobody = %v", list)
+	}
+	errOf(t, e.json("GET", "/api/v1/entries?assignee=Zed", e.write, nil), 422, "validation")
+
+	upd := decode(t, e.json("PATCH", "/api/v1/entries/"+id, e.write, map[string]any{"assignees": []string{}}), 200)
+	if as, _ := upd["assignees"].([]any); len(as) != 0 {
+		t.Fatalf("cleared = %v", upd["assignees"])
+	}
+
+	nid := n1["id"].(string)
+	errOf(t, e.json("DELETE", "/api/v1/annotations/"+nid, e.read, nil), 403, "forbidden")
+	decode(t, e.json("DELETE", "/api/v1/annotations/"+nid, e.write, nil), 204)
+	errOf(t, e.json("DELETE", "/api/v1/annotations/"+nid, e.write, nil), 404, "not_found")
+}

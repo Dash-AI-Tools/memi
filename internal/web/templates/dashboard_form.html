@@ -1,5 +1,5 @@
 {{define "content"}}
-<div class="container page">
+<div class="container container-form page">
   <div class="page-head"><div><h1>{{if .Dashboard}}Edit {{.Dashboard.Name}}{{else}}New dashboard{{end}}</h1>
     <p class="muted">A dashboard is a set of views. Each view is a filtered list, table, number or breakdown.</p></div></div>
   <form class="stack" method="post" action="{{.Action}}" novalidate>
@@ -11,6 +11,8 @@
 
     <div class="card">
       <h2>Views</h2>
+      {{$bad := false}}{{range .Views}}{{if .Err}}{{$bad = true}}{{end}}{{end}}
+      {{if $bad}}<div class="alert">These views need a fix:<ul>{{range .Views}}{{if .Err}}<li><a href="#v-{{.I}}">{{or .Title "New view"}}</a>: {{.Err}}</li>{{end}}{{end}}</ul></div>{{end}}
       <datalist id="field-keys">{{range .FieldKeys}}<option value="{{.}}">{{end}}</datalist>
       <datalist id="numeric-keys">{{range .NumericKeys}}<option value="{{.}}">{{end}}</datalist>
       <datalist id="group-keys">{{range .GroupKeys}}<option value="{{.}}">{{end}}</datalist>

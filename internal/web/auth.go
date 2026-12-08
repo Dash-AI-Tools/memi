@@ -71,7 +71,7 @@ func (a *App) signupSubmit(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	target := safeNext(f.Val("next"), "/app")
+	target := safeNext(f.Val("next"), "/app/start")
 	if code != "" {
 		actor := core.Actor{UserID: u.ID, Scope: core.ScopeWrite}
 		if c, err := a.svc.AcceptInvite(r.Context(), actor, code); err == nil {

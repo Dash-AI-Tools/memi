@@ -11,7 +11,7 @@
       <div class="form-actions"><button class="btn btn-primary" type="submit">Sign in</button></div>
     </form>
   </div>
-  {{if .SignupOpen}}<p class="center muted" style="margin-top:1.2rem">New here? <a href="{{.SignupURL}}">Create an account</a></p>
-  {{else}}<p class="center muted" style="margin-top:1.2rem">Have an invite link? <a href="{{.SignupURL}}">Create your account</a></p>{{end}}
+  {{if .SignupOpen}}<p class="auth-alt">New here? <a href="{{.SignupURL}}">Create an account</a></p>
+  {{else}}<p class="auth-alt">Have an invite link? <a href="{{.SignupURL}}">Create your account</a></p>{{end}}
 </div>
 {{end}}

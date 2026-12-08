@@ -28,6 +28,13 @@ type collectionOut struct {
 	Currency    string      `json:"currency" jsonschema:"ISO 4217 currency of all money amounts"`
 	Personal    bool        `json:"personal" jsonschema:"true for the owner's personal collection"`
 	Members     []memberOut `json:"members,omitempty" jsonschema:"people who can access the collection"`
+	Agents      []agentOut  `json:"agents,omitempty" jsonschema:"members' API tokens; entries can be assigned to them"`
+}
+
+type agentOut struct {
+	Name  string `json:"name" jsonschema:"API token name"`
+	Owner string `json:"owner" jsonschema:"member who owns the token"`
+	Ref   string `json:"ref" jsonschema:"reference to pass in assignees: agent: plus the token id"`
 }
 
 type fieldOut struct {
@@ -58,6 +65,21 @@ type attachmentOut struct {
 	URL         string `json:"url" jsonschema:"download URL; requests need the same Authorization: Bearer header"`
 }
 
+type assigneeOut struct {
+	Kind  string `json:"kind" jsonschema:"person or agent"`
+	Name  string `json:"name" jsonschema:"member name, or API token name for agents"`
+	Owner string `json:"owner,omitempty" jsonschema:"agents: the member who owns the token"`
+	Ref   string `json:"ref" jsonschema:"reference to pass in assignees or the assignee filter"`
+}
+
+type annotationOut struct {
+	ID        string `json:"id" jsonschema:"annotation id"`
+	Text      string `json:"text" jsonschema:"the note"`
+	Author    string `json:"author" jsonschema:"name of the person who wrote it"`
+	TokenName string `json:"token_name" jsonschema:"name of the API token used, or web"`
+	CreatedAt string `json:"created_at" jsonschema:"creation time, RFC 3339"`
+}
+
 type entryOut struct {
 	ID              string          `json:"id" jsonschema:"entry id"`
 	CollectionID    string          `json:"collection_id" jsonschema:"id of the collection holding the entry"`
@@ -72,7 +94,10 @@ type entryOut struct {
 	CreatedAt       string          `json:"created_at" jsonschema:"creation time, RFC 3339"`
 	UpdatedAt       string          `json:"updated_at" jsonschema:"last update time, RFC 3339"`
 	AttachmentCount int             `json:"attachment_count" jsonschema:"number of attached files"`
+	Assignees       []assigneeOut   `json:"assignees" jsonschema:"people and agents the entry is assigned to"`
+	AnnotationCount int             `json:"annotation_count" jsonschema:"number of notes appended with annotate"`
 	Attachments     []attachmentOut `json:"attachments,omitempty" jsonschema:"attached files (get_entry only)"`
+	Annotations     []annotationOut `json:"annotations,omitempty" jsonschema:"notes, oldest first (get_entry only)"`
 }
 
 type groupOut struct {
@@ -125,9 +150,34 @@ func entryView(e core.Entry, full bool) entryOut {
 	if tags == nil {
 		tags = []string{}
 	}
+	assignees := make([]assigneeOut, len(e.Assignees))
+	for i, a := range e.Assignees {
+		assignees[i] = assigneeOut{Kind: a.Kind, Name: a.Name, Owner: a.Owner, Ref: a.Ref()}
+	}
 	return entryOut{ID: e.ID, CollectionID: e.CollectionID, Type: e.Type, Title: e.Title, Body: body, Data: data, Tags: tags,
 		Date: rfc3339(e.At), Author: e.AuthorName, TokenName: e.CreatedVia, CreatedAt: rfc3339(e.CreatedAt),
-		UpdatedAt: rfc3339(e.UpdatedAt), AttachmentCount: e.AttachmentCount}
+		UpdatedAt: rfc3339(e.UpdatedAt), AttachmentCount: e.AttachmentCount, Assignees: assignees,
+		AnnotationCount: e.AnnotationCount}
+}
+
+func annotationView(a core.Annotation) annotationOut {
+	return annotationOut{ID: a.ID, Text: a.Text, Author: a.AuthorName, TokenName: a.CreatedVia, CreatedAt: rfc3339(a.CreatedAt)}
+}
+
+// assigneeText lists assignees as "Luis, Claude on laptop (agent of Ana)".
+func assigneeText(as []assigneeOut) string {
+	parts := make([]string, len(as))
+	for i, a := range as {
+		parts[i] = a.Name
+		if a.Kind == core.AssigneeAgent {
+			parts[i] += " (agent of " + a.Owner + ")"
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+func annotationLine(a annotationOut) string {
+	return fmt.Sprintf("- %s, %s via %s (id %s): %s", a.CreatedAt, a.Author, a.TokenName, a.ID, a.Text)
 }
 
 func entryViews(es []core.Entry, full bool) []entryOut {
@@ -209,8 +259,14 @@ func entryLine(e entryOut) string {
 	if len(e.Data) > 0 {
 		b.WriteString(" " + compactJSON(e.Data))
 	}
+	if len(e.Assignees) > 0 {
+		b.WriteString(" assigned to: " + assigneeText(e.Assignees))
+	}
 	if e.AttachmentCount > 0 {
 		fmt.Fprintf(&b, " [%d attachment(s)]", e.AttachmentCount)
+	}
+	if e.AnnotationCount > 0 {
+		fmt.Fprintf(&b, " [%d note(s)]", e.AnnotationCount)
 	}
 	return b.String()
 }
@@ -218,6 +274,9 @@ func entryLine(e entryOut) string {
 func entryDetail(e entryOut) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s [%s] id=%s\ndate: %s\nby: %s (%s)\n", e.Title, e.Type, e.ID, e.Date, e.Author, e.TokenName)
+	if len(e.Assignees) > 0 {
+		fmt.Fprintf(&b, "assigned to: %s\n", assigneeText(e.Assignees))
+	}
 	if len(e.Tags) > 0 {
 		fmt.Fprintf(&b, "tags: %s\n", strings.Join(e.Tags, ", "))
 	}
@@ -229,6 +288,12 @@ func entryDetail(e entryOut) string {
 	}
 	for _, a := range e.Attachments {
 		fmt.Fprintf(&b, "attachment: %s (%s, %d bytes) %s\n", a.Filename, a.ContentType, a.SizeBytes, a.URL)
+	}
+	if len(e.Annotations) > 0 {
+		b.WriteString("\nnotes:\n")
+		for _, a := range e.Annotations {
+			b.WriteString(annotationLine(a) + "\n")
+		}
 	}
 	return strings.TrimRight(b.String(), "\n")
 }

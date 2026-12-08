@@ -3,11 +3,17 @@
 {{define "fieldvalue"}}{{if .Items}}{{range .Items}}<span class="badge">{{.}}</span> {{end}}{{else if .Href}}<a href="{{.Href}}">{{.Text}}</a>{{else if .Link}}<a href="{{.Link}}" rel="noopener noreferrer nofollow" target="_blank">{{.Text}}</a>{{else}}{{.Text}}{{end}}{{end}}
 
 {{define "entryrow"}}<li class="entry">
-  <span class="entry-ico" aria-hidden="true">{{if .Icon}}{{.Icon}}{{else}}•{{end}}</span>
+  <span class="entry-ico{{with .Hue}} hue-{{.}}{{end}}" aria-hidden="true">{{if .Icon}}{{.Icon}}{{else}}{{template "typeglyph"}}{{end}}</span>
   <div class="entry-main">
     <div class="entry-top"><a class="entry-title" href="{{.Href}}">{{.Title}}</a></div>
-    <div class="entry-meta"><span class="badge">{{.TypeName}}</span> <span>{{.Date}}</span>{{range .Fields}} <span class="kv-inline"><span class="muted">{{.Label}}:</span> {{template "fieldvalue" .}}</span>{{end}}</div>
+    <div class="entry-meta"><span class="badge">{{.TypeName}}</span> <span>{{.Date}}</span>{{range .Fields}}{{if ne (printf "%s" .Kind) "money"}} <span class="kv-inline"><span class="muted">{{.Label}}:</span> {{template "fieldvalue" .}}</span>{{end}}{{end}}</div>
     {{if .Tags}}<div class="tags">{{range .Tags}}<span class="tag">#{{.}}</span>{{end}}</div>{{end}}
-    <div class="muted small">by {{.By}}{{if .Attachments}} · <span title="Attachments">{{.Attachments}} attachment{{if ne .Attachments 1}}s{{end}}</span>{{end}}</div>
+    <div class="entry-by">by {{.By}}{{with .Assignees}} · assigned to <span class="entry-for">{{.}}</span>{{end}}{{if .Notes}} · {{.Notes}} note{{if ne .Notes 1}}s{{end}}{{end}}{{if .Attachments}} · {{.Attachments}} attachment{{if ne .Attachments 1}}s{{end}}{{end}}</div>
   </div>
+  {{range .Fields}}{{if eq (printf "%s" .Kind) "money"}}<div class="entry-amt"><span class="sr-only">{{.Label}}: </span>{{.Text}}</div>{{end}}{{end}}
 </li>{{end}}
+
+
+{{define "agentglyph"}}<svg class="agent-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="4"/><path d="M12 8V4"/><circle cx="9" cy="14" r="1"/><circle cx="15" cy="14" r="1"/></svg>{{end}}
+
+{{define "typeglyph"}}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="4"/></svg>{{end}}

@@ -1,44 +1,52 @@
 {{define "content"}}
 <div class="container page">
-  <p class="small"><a href="{{collURL .Collection "dashboards"}}">&larr; All dashboards</a></p>
+  <p class="crumb"><a href="{{collURL .Collection "dashboards"}}">All dashboards</a></p>
   <div class="page-head">
     <div><h1>{{.Dashboard.Name}}</h1>{{with .Dashboard.Description}}<p class="muted">{{.}}</p>{{end}}</div>
     {{if .CanEdit}}<div class="cluster">
       <a class="btn" href="{{collURL .Collection "dashboards" .Dashboard.ID "edit"}}">Edit</a>
-      <form method="post" action="{{collURL .Collection "dashboards" .Dashboard.ID "delete"}}" data-confirm="Delete the dashboard {{.Dashboard.Name}}?"><button class="btn btn-danger" type="submit">Delete</button></form>
+      <details class="menu menu-right">
+        <summary>More</summary>
+        <div class="menu-panel">
+          <form method="post" action="{{collURL .Collection "dashboards" .Dashboard.ID "delete"}}" data-confirm="Delete the dashboard {{.Dashboard.Name}}? Its entries stay; only this set of views goes."><button class="danger" type="submit">Delete dashboard</button></form>
+        </div>
+      </details>
     </div>{{end}}
   </div>
 
-  <form class="card filters" method="get" action="{{collURL .Collection "dashboards" .Dashboard.ID}}" role="search" aria-label="Dashboard filters">
+  <details class="card filters filters-fold"{{if or .Filtered .Form.Failed}} open{{end}}>
+  <summary aria-keyshortcuts="/">Filter this dashboard{{if .Filtered}} <span class="badge badge-pink">on</span>{{end}}<kbd class="js-kbd" title="Keyboard shortcut">/</kbd></summary>
+  <form method="get" action="{{collURL .Collection "dashboards" .Dashboard.ID}}" role="search" aria-label="Dashboard filters">
     {{template "formmsg" .Form}}
     <div class="filter-grid">
-      {{template "select" (dict "F" .Form "Name" "range" "Label" "When" "Options" .RangeOptions)}}
+      <div class="field span-2"><label for="f-q">Search</label><input class="input" id="f-q" type="search" name="q" value="{{.Form.Val "q"}}" placeholder="Words in title, notes or fields"></div>
+      <div class="field"><label for="f-tags">Tags</label><input class="input" id="f-tags" name="tags" value="{{.Form.Val "tags"}}" placeholder="trip, family"></div>
+      {{template "select" (dict "F" .Form "Name" "author" "Label" "Author" "Options" .AuthorOptions)}}
+      <div class="span-2">{{template "select" (dict "F" .Form "Name" "range" "Label" "When" "Options" .RangeOptions)}}</div>
       <div class="field"><label for="f-from">From</label><input class="input" id="f-from" type="date" name="from" value="{{.Form.Val "from"}}"></div>
       <div class="field"><label for="f-to">To</label><input class="input" id="f-to" type="date" name="to" value="{{.Form.Val "to"}}"></div>
-      {{template "select" (dict "F" .Form "Name" "author" "Label" "Author" "Options" .AuthorOptions)}}
-      <div class="field"><label for="f-tags">Tags</label><input class="input" id="f-tags" name="tags" value="{{.Form.Val "tags"}}" placeholder="trip, family"></div>
-      <div class="field"><label for="f-q">Search</label><input class="input" id="f-q" type="search" name="q" value="{{.Form.Val "q"}}"></div>
     </div>
     <div class="form-actions"><button class="btn btn-primary" type="submit">Apply</button>{{if .Filtered}}<a class="btn btn-ghost" href="{{collURL .Collection "dashboards" .Dashboard.ID}}">Clear</a>{{end}}</div>
   </form>
+  </details>
 
   {{if .Views}}
   <div class="dash-grid">
-    {{range .Views}}<section class="card {{.Class}}" aria-label="{{.Title}}">
-      <h2>{{.Title}}{{if or (eq .Kind "list") (eq .Kind "table")}}{{if .Total}} <span class="muted small">({{.Total}})</span>{{end}}{{end}}</h2>
+    {{range .Views}}<section class="card view-{{.Kind}} {{.Class}}{{with .Hue}} hue-{{.}}{{end}}" aria-label="{{.Title}}">
+      <div class="view-head"><h2>{{.Title}}</h2>{{if or (eq .Kind "list") (eq .Kind "table")}}<span class="view-count{{if not .Total}} is-zero{{end}}" aria-label="{{.Total}} entries">{{.Total}}</span>{{end}}</div>
       {{if .Error}}<div class="alert" role="alert">{{.Error}}</div>
       {{else if eq .Kind "list"}}
-        {{if .Rows}}<ul class="rows entries">{{range .Rows}}{{template "entryrow" .}}{{end}}</ul>{{else}}<div class="empty"><p>Nothing here yet.</p></div>{{end}}
+        {{if .Rows}}<ul class="rows entries">{{range .Rows}}{{template "entryrow" .}}{{end}}</ul>{{else}}{{template "viewempty" .}}{{end}}
       {{else if eq .Kind "table"}}
         {{if .Table}}<div class="table-wrap"><table class="table">
           <thead><tr>{{range .Headers}}<th scope="col">{{.}}</th>{{end}}</tr></thead>
           <tbody>{{range .Table}}<tr>{{range .}}<td>{{template "fieldvalue" .}}</td>{{end}}</tr>{{end}}</tbody>
-        </table></div>{{else}}<div class="empty"><p>Nothing here yet.</p></div>{{end}}
+        </table></div>{{else}}{{template "viewempty" .}}{{end}}
       {{else if eq .Kind "metric"}}
-        <div class="metric">{{.Metric}}</div>{{with .Sub}}<p class="muted small">{{.}}</p>{{end}}
+        <div><div class="metric">{{.Metric}}</div>{{with .Sub}}<p class="small">{{.}}</p>{{end}}</div>
       {{else if eq .Kind "breakdown"}}
         {{if .Bars}}<div class="bars">{{range .Bars}}<div class="bar-row"><span class="bar-label" title="{{.Label}}">{{.Label}}</span><span class="bar-track"><span class="bar-fill" style="width: {{.Width}}"></span></span><span class="bar-value">{{.Value}}</span></div>{{end}}</div>
-        {{else}}<div class="empty"><p>Nothing here yet.</p></div>{{end}}
+        {{else}}{{template "viewempty" .}}{{end}}
       {{end}}
     </section>
     {{end}}
@@ -48,3 +56,5 @@
   {{end}}
 </div>
 {{end}}
+
+{{define "viewempty"}}<div class="empty"><p><strong>Nothing here yet.</strong> It fills in when someone saves an entry, or tells an agent something like &ldquo;{{if .Example}}{{.Example}}{{else}}Remember that we're out of coffee.{{end}}&rdquo;{{with .AddHref}} <a href="{{.}}">Add one</a>{{end}}</p></div>{{end}}

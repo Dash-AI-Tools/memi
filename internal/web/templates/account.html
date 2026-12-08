@@ -1,5 +1,6 @@
 {{define "content"}}
-<div class="container container-narrow page">
+<div class="container container-form page">
+  {{template "homecrumb" .}}
   <div class="page-head"><div><h1>Account</h1><p class="muted">{{.User.Email}}</p></div></div>
   <div class="card">
     <h2>Your name</h2>

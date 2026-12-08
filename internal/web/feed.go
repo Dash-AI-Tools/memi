@@ -31,6 +31,7 @@ type entryRow struct {
 	ID          string
 	Href        string
 	Icon        string
+	Hue         string
 	TypeName    string
 	Title       string
 	Date        string
@@ -38,6 +39,8 @@ type entryRow struct {
 	Fields      []fieldVal
 	Tags        []string
 	Attachments int
+	Notes       int
+	Assignees   string // "Luis, Claude on laptop"
 }
 
 // buildRows turns entries into display rows, showing up to three key fields.
@@ -47,9 +50,9 @@ func buildRows(c *core.Collection, entries []core.Entry, types map[string]*core.
 	for _, e := range entries {
 		t := types[e.Type]
 		row := entryRow{
-			ID: e.ID, Href: collPath(c, "entries", e.ID), Icon: e.TypeIcon, TypeName: e.TypeName,
+			ID: e.ID, Href: collPath(c, "entries", e.ID), Icon: e.TypeIcon, Hue: typeHue(e.Type), TypeName: e.TypeName,
 			Title: entryTitle(e), Date: formatAt(e, t, loc), By: attribution(e), Tags: e.Tags,
-			Attachments: e.AttachmentCount,
+			Attachments: e.AttachmentCount, Notes: e.AnnotationCount, Assignees: assigneeNames(e.Assignees),
 		}
 		if t != nil {
 			for _, f := range t.Fields {
@@ -70,6 +73,40 @@ func memberOptions(members []core.Member, anyLabel string) []Option {
 	opts := []Option{{"", anyLabel}}
 	for _, m := range members {
 		opts = append(opts, Option{m.UserID, m.Name})
+	}
+	return opts
+}
+
+// assigneeNames joins assignee names for compact display.
+func assigneeNames(as []core.Assignee) string {
+	names := make([]string, len(as))
+	for i, a := range as {
+		names[i] = a.Name
+	}
+	return strings.Join(names, ", ")
+}
+
+// agentLabel names an agent with its owner: "Claude on laptop (Ana's agent)".
+func agentLabel(name, owner string) string {
+	return name + " (" + owner + "'s agent)"
+}
+
+// assigneeOptions are the choices of an assignee filter: me, nobody, each
+// member and each agent. An unknown current value is kept so it stays visible.
+func assigneeOptions(members []core.Member, agents []core.Agent, anyLabel, meLabel, current string) []Option {
+	opts := []Option{{"", anyLabel}, {"me", meLabel}, {"nobody", "Nobody (unassigned)"}}
+	seen := map[string]bool{"": true, "me": true, "nobody": true}
+	for _, m := range members {
+		opts = append(opts, Option{m.UserID, m.Name})
+		seen[m.UserID] = true
+	}
+	for _, a := range agents {
+		v := "agent:" + a.ID
+		opts = append(opts, Option{v, agentLabel(a.Name, a.OwnerName)})
+		seen[v] = true
+	}
+	if !seen[current] {
+		opts = append(opts, Option{current, current})
 	}
 	return opts
 }
@@ -95,6 +132,11 @@ func (a *App) collectionHome(w http.ResponseWriter, r *http.Request, c *core.Col
 		a.fail(w, r, err)
 		return
 	}
+	agents, err := a.svc.ListAgents(ctx, actor, c.ID)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
 	q := r.URL.Query()
 	get := func(k string) string { return strings.TrimSpace(q.Get(k)) }
 	page, _ := strconv.Atoi(get("page"))
@@ -102,11 +144,11 @@ func (a *App) collectionHome(w http.ResponseWriter, r *http.Request, c *core.Col
 		page = 1
 	}
 	f := newForm(map[string]string{
-		"q": get("q"), "type": get("type"), "tag": get("tag"), "author": get("author"),
+		"q": get("q"), "type": get("type"), "tag": get("tag"), "author": get("author"), "assignee": get("assignee"),
 		"range": get("range"), "from": get("from"), "to": get("to"),
 	})
 	filter := core.Filter{
-		Collection: c.ID, Query: f.Val("q"), Author: f.Val("author"), Range: f.Val("range"),
+		Collection: c.ID, Query: f.Val("q"), Author: f.Val("author"), Assignee: f.Val("assignee"), Range: f.Val("range"),
 		From: f.Val("from"), To: f.Val("to"), Limit: feedPageSize, Offset: (page - 1) * feedPageSize,
 	}
 	if t := f.Val("type"); t != "" {
@@ -121,9 +163,10 @@ func (a *App) collectionHome(w http.ResponseWriter, r *http.Request, c *core.Col
 	d := Data{
 		"Title": c.Name, "Nav": "feed", "Form": f, "Types": types, "Members": members,
 		"TypeOptions": typeOptions(types, "All types"), "AuthorOptions": memberOptions(members, "Anyone"),
-		"RangeOptions": rangeOptions("Any time"),
+		"RangeOptions":    rangeOptions("Any time"),
+		"AssigneeOptions": assigneeOptions(members, agents, "Anyone", "Me", f.Val("assignee")),
 		"Filtered": f.Val("q") != "" || f.Val("type") != "" || f.Val("tag") != "" || f.Val("author") != "" ||
-			f.Val("range") != "" || f.Val("from") != "" || f.Val("to") != "",
+			f.Val("assignee") != "" || f.Val("range") != "" || f.Val("from") != "" || f.Val("to") != "",
 	}
 	if dashes, err := a.svc.ListDashboards(ctx, actor, c.ID); err == nil {
 		for _, db := range dashes {

@@ -60,6 +60,8 @@ func (a *App) funcs() template.FuncMap {
 		"isOwner":  func(r core.Role) bool { return r == core.RoleOwner },
 		"canEdit":  func(r core.Role) bool { return roleRank(r) >= roleRank(core.RoleEditor) },
 		"role":     func(r core.Role) string { return string(r) },
+		"hue":      typeHue,
+		"viewHue":  viewHue,
 	}
 }
 

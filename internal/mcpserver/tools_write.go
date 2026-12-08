@@ -12,8 +12,8 @@ import (
 )
 
 type deletedOut struct {
-	Deleted bool   `json:"deleted" jsonschema:"true when the entry was removed"`
-	ID      string `json:"id" jsonschema:"id of the removed entry"`
+	Deleted bool   `json:"deleted" jsonschema:"true when the item was removed"`
+	ID      string `json:"id" jsonschema:"id of the removed entry or note"`
 }
 
 // decodeBase64 accepts standard or URL-safe base64, padded or not, with
@@ -63,7 +63,7 @@ func registerWriteTools(s *mcp.Server, svc *core.Service) {
 				return entryOut{}, "", err
 			}
 			e, err := svc.CreateEntry(ctx, a, col.ID, core.CreateEntryInput{Type: in.Type, Title: in.Title, Body: in.Body,
-				Data: in.Data, Tags: in.Tags, Date: in.Date})
+				Data: in.Data, Tags: in.Tags, Date: in.Date, Assignees: in.Assignees})
 			if err != nil {
 				return entryOut{}, "", err
 			}
@@ -72,10 +72,10 @@ func registerWriteTools(s *mcp.Server, svc *core.Service) {
 		})
 
 	addTool(s, "update_entry", "Update an entry",
-		"Partially updates an entry: only the given parameters change. data keys are merged into the existing data and a null value clears a field; tags replace the old tags. Returns the updated entry.",
+		"Partially updates an entry: only the given parameters change. data keys are merged into the existing data and a null value clears a field; tags and assignees replace the old ones. To add a follow-up without rewriting the body, use annotate instead. Returns the updated entry.",
 		false, func(ctx context.Context, a core.Actor, in updateEntryIn) (entryOut, string, error) {
 			e, err := svc.UpdateEntry(ctx, a, in.ID, core.UpdateEntryInput{Type: in.Type, Title: in.Title, Body: in.Body,
-				Data: in.Data, Tags: in.Tags, Date: in.Date})
+				Data: in.Data, Tags: in.Tags, Date: in.Date, Assignees: in.Assignees})
 			if err != nil {
 				return entryOut{}, "", err
 			}
@@ -90,6 +90,26 @@ func registerWriteTools(s *mcp.Server, svc *core.Service) {
 				return deletedOut{}, "", err
 			}
 			return deletedOut{Deleted: true, ID: in.ID}, "Deleted entry " + in.ID + ".", nil
+		})
+
+	addTool(s, "annotate", "Add a note to an entry",
+		"Appends a note to an entry, attributed to you and your token, without changing the entry itself. Use it for follow-ups, progress and decisions (\"Paid by card\", \"Called, moved to Friday\"); an entry can collect many notes from people and agents. Notes cannot be edited. Returns the stored note.",
+		false, func(ctx context.Context, a core.Actor, in annotateIn) (annotationOut, string, error) {
+			n, err := svc.AddAnnotation(ctx, a, in.EntryID, in.Text)
+			if err != nil {
+				return annotationOut{}, "", err
+			}
+			out := annotationView(*n)
+			return out, fmt.Sprintf("Added note %s to entry %s.", out.ID, in.EntryID), nil
+		})
+
+	addTool(s, "delete_annotation", "Delete a note",
+		"Deletes one note from an entry. Only the note's author (any of their tokens) or an owner of the collection can delete it.",
+		false, func(ctx context.Context, a core.Actor, in annotationIDIn) (deletedOut, string, error) {
+			if err := svc.DeleteAnnotation(ctx, a, in.ID); err != nil {
+				return deletedOut{}, "", err
+			}
+			return deletedOut{Deleted: true, ID: in.ID}, "Deleted note " + in.ID + ".", nil
 		})
 
 	addTool(s, "attach_file", "Attach a file to an entry",

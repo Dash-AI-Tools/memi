@@ -17,12 +17,61 @@ func (a *App) entryRoutes() {
 	a.coll("GET /app/c/{slug}/entries/{id}/edit", core.RoleEditor, a.entryEditPage)
 	a.coll("POST /app/c/{slug}/entries/{id}/edit", core.RoleEditor, a.entryUpdate)
 	a.coll("POST /app/c/{slug}/entries/{id}/delete", core.RoleEditor, a.entryDelete)
+	a.coll("POST /app/c/{slug}/entries/{id}/notes", core.RoleEditor, a.noteCreate)
+	a.coll("POST /app/c/{slug}/entries/{id}/notes/{note}/delete", core.RoleViewer, a.noteDelete)
 	a.attachmentRoutes()
 }
 
 // Input names of the fixed entry inputs. Type fields are prefixed "f_" so they
 // can never collide with these.
-var reservedInputs = map[string]bool{"title": true, "body": true, "tags": true, "type": true, "date": true}
+var reservedInputs = map[string]bool{"title": true, "body": true, "tags": true, "type": true, "date": true, "assignees": true}
+
+// assigneeChoice is one checkbox of the "Assigned to" picker.
+type assigneeChoice struct {
+	Value, Label, Sub string
+	Checked           bool
+}
+
+// assigneePicker is the entry form's "Assigned to" control: members, then agents.
+type assigneePicker struct {
+	People, Agents []assigneeChoice
+}
+
+func newAssigneePicker(members []core.Member, agents []core.Agent, selected []string) assigneePicker {
+	on := map[string]bool{}
+	for _, v := range selected {
+		on[v] = true
+	}
+	var p assigneePicker
+	for _, m := range members {
+		p.People = append(p.People, assigneeChoice{Value: m.UserID, Label: m.Name, Checked: on[m.UserID]})
+	}
+	for _, ag := range agents {
+		v := "agent:" + ag.ID
+		p.Agents = append(p.Agents, assigneeChoice{Value: v, Label: ag.Name, Sub: ag.OwnerName + "'s agent", Checked: on[v]})
+	}
+	return p
+}
+
+// assigneeRefs are the picker values of an entry's current assignees.
+func assigneeRefs(e *core.Entry) []string {
+	out := make([]string, len(e.Assignees))
+	for i, a := range e.Assignees {
+		out[i] = a.Ref()
+	}
+	return out
+}
+
+// entryPeople loads what the entry form needs to pick people and agents.
+func (a *App) entryPeople(r *http.Request, c *core.Collection) ([]core.Member, []core.Agent, error) {
+	ctx, actor := r.Context(), viewer(r).Actor
+	members, err := a.svc.ListMembers(ctx, actor, c.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	agents, err := a.svc.ListAgents(ctx, actor, c.ID)
+	return members, agents, err
+}
 
 // formField is one input generated from a type field.
 type formField struct {
@@ -186,10 +235,10 @@ func applyEntryErrors(f *Form, fields []formField, t *core.EntryType, err error)
 	return true
 }
 
-func (a *App) entryFormData(c *core.Collection, t *core.EntryType, members []core.Member, f *Form, fields []formField, e *core.Entry) Data {
+func (a *App) entryFormData(c *core.Collection, t *core.EntryType, picker assigneePicker, f *Form, fields []formField, e *core.Entry) Data {
 	d := Data{
 		"Nav": "feed", "Form": f, "Type": t, "Fields": fields, "Entry": e,
-		"ShowDate": t.DateField == "",
+		"ShowDate": t.DateField == "", "Assign": picker,
 	}
 	if e == nil {
 		d["Title"] = "New " + strings.ToLower(t.Name)
@@ -220,7 +269,7 @@ func (a *App) entryNewPage(w http.ResponseWriter, r *http.Request, c *core.Colle
 		a.fail(w, r, err)
 		return
 	}
-	members, err := a.svc.ListMembers(ctx, actor, c.ID)
+	members, agents, err := a.entryPeople(r, c)
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -232,7 +281,7 @@ func (a *App) entryNewPage(w http.ResponseWriter, r *http.Request, c *core.Colle
 	if t.DateField == "" {
 		f.Values["date"] = time.Now().In(c.Location()).Format("2006-01-02T15:04")
 	}
-	a.render(w, r, http.StatusOK, "entry_form.html", a.entryFormData(c, t, members, f, fields, nil))
+	a.render(w, r, http.StatusOK, "entry_form.html", a.entryFormData(c, t, newAssigneePicker(members, agents, nil), f, fields, nil))
 }
 
 func (a *App) entryCreate(w http.ResponseWriter, r *http.Request, c *core.Collection) {
@@ -243,19 +292,20 @@ func (a *App) entryCreate(w http.ResponseWriter, r *http.Request, c *core.Collec
 		a.fail(w, r, err)
 		return
 	}
-	members, err := a.svc.ListMembers(ctx, actor, c.ID)
+	members, agents, err := a.entryPeople(r, c)
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
 	fields := entryFormFields(t, c, members, func(n string) []string { return r.PostForm[n] })
+	assignees := r.PostForm["assignees"]
 	e, err := a.svc.CreateEntry(ctx, actor, c.ID, core.CreateEntryInput{
 		Type: t.Key, Title: f.Val("title"), Body: f.Val("body"),
-		Data: entryData(t, r, false), Tags: splitList(f.Val("tags")), Date: f.Val("date"),
+		Data: entryData(t, r, false), Tags: splitList(f.Val("tags")), Date: f.Val("date"), Assignees: assignees,
 	})
 	if err != nil {
 		if applyEntryErrors(f, fields, t, err) {
-			a.render(w, r, formStatus(err), "entry_form.html", a.entryFormData(c, t, members, f, fields, nil))
+			a.render(w, r, formStatus(err), "entry_form.html", a.entryFormData(c, t, newAssigneePicker(members, agents, assignees), f, fields, nil))
 			return
 		}
 		a.fail(w, r, err)
@@ -278,12 +328,25 @@ func (a *App) entryInCollection(r *http.Request, c *core.Collection) (*core.Entr
 }
 
 func (a *App) entryDetail(w http.ResponseWriter, r *http.Request, c *core.Collection) {
-	ctx, actor := r.Context(), viewer(r).Actor
 	e, err := a.entryInCollection(r, c)
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
+	a.renderEntry(w, r, c, e, http.StatusOK, newForm(nil))
+}
+
+// noteView is one note on the entry page.
+type noteView struct {
+	core.Annotation
+	By, When  string
+	CanDelete bool
+}
+
+// renderEntry shows the entry page; noteForm carries the add-note input and
+// its errors.
+func (a *App) renderEntry(w http.ResponseWriter, r *http.Request, c *core.Collection, e *core.Entry, status int, noteForm *Form) {
+	ctx, actor := r.Context(), viewer(r).Actor
 	t, err := a.svc.GetType(ctx, actor, c.ID, e.Type)
 	if err != nil {
 		a.fail(w, r, err)
@@ -312,6 +375,20 @@ func (a *App) entryDetail(w http.ResponseWriter, r *http.Request, c *core.Collec
 		avs = append(avs, attView{Attachment: at, Path: "/files/" + at.ID, Size: humanSize(at.SizeBytes),
 			Image: isImage(at.ContentType), When: formatDateTimeIn(at.CreatedAt, loc)})
 	}
+	notes, err := a.svc.ListAnnotations(ctx, actor, e.ID)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	nvs := make([]noteView, 0, len(notes))
+	for _, n := range notes {
+		who := n.AuthorName
+		if who == "" {
+			who = "a former member"
+		}
+		nvs = append(nvs, noteView{Annotation: n, By: who + " via " + n.CreatedVia, When: formatDateTimeIn(n.CreatedAt, loc),
+			CanDelete: n.CreatedBy == actor.UserID || c.Role == core.RoleOwner})
+	}
 	updated := ""
 	if e.UpdatedAt.Sub(e.CreatedAt) > time.Minute {
 		who := e.UpdatedByName
@@ -320,12 +397,45 @@ func (a *App) entryDetail(w http.ResponseWriter, r *http.Request, c *core.Collec
 		}
 		updated = who + " on " + formatDateTimeIn(e.UpdatedAt, loc)
 	}
-	a.render(w, r, http.StatusOK, "entry.html", Data{
+	a.render(w, r, status, "entry.html", Data{
 		"Title": entryTitle(*e), "Nav": "feed", "Entry": e, "Type": t, "Values": vals,
 		"When": formatAt(*e, t, loc), "Created": formatDateTimeIn(e.CreatedAt, loc), "Updated": updated,
 		"By": attribution(*e), "Attachments": avs, "MaxUpload": maxUploadText(a.svc.Config().MaxUploadBytes),
-		"CanEdit": canEdit(c.Role),
+		"CanEdit": canEdit(c.Role), "Notes": nvs, "NoteForm": noteForm,
 	})
+}
+
+func (a *App) noteCreate(w http.ResponseWriter, r *http.Request, c *core.Collection) {
+	e, err := a.entryInCollection(r, c)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	f := formFrom(r)
+	if _, err := a.svc.AddAnnotation(r.Context(), viewer(r).Actor, e.ID, f.Val("text")); err != nil {
+		if f.Apply(err) {
+			a.renderEntry(w, r, c, e, formStatus(err), f)
+			return
+		}
+		a.fail(w, r, err)
+		return
+	}
+	a.flash(w, "ok", "Note added.")
+	a.redirect(w, r, collPath(c, "entries", e.ID)+"#notes")
+}
+
+func (a *App) noteDelete(w http.ResponseWriter, r *http.Request, c *core.Collection) {
+	e, err := a.entryInCollection(r, c)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	if err := a.svc.DeleteAnnotation(r.Context(), viewer(r).Actor, r.PathValue("note")); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	a.flash(w, "ok", "Note deleted.")
+	a.redirect(w, r, collPath(c, "entries", e.ID)+"#notes")
 }
 
 func (a *App) entryEditPage(w http.ResponseWriter, r *http.Request, c *core.Collection) {
@@ -340,7 +450,7 @@ func (a *App) entryEditPage(w http.ResponseWriter, r *http.Request, c *core.Coll
 		a.fail(w, r, err)
 		return
 	}
-	members, err := a.svc.ListMembers(ctx, actor, c.ID)
+	members, agents, err := a.entryPeople(r, c)
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -348,7 +458,8 @@ func (a *App) entryEditPage(w http.ResponseWriter, r *http.Request, c *core.Coll
 	src := entryStored(e, t, c)
 	f := newForm(map[string]string{"title": first(src("title")), "body": first(src("body")),
 		"tags": first(src("tags")), "date": first(src("date"))})
-	a.render(w, r, http.StatusOK, "entry_form.html", a.entryFormData(c, t, members, f, entryFormFields(t, c, members, src), e))
+	a.render(w, r, http.StatusOK, "entry_form.html", a.entryFormData(c, t, newAssigneePicker(members, agents, assigneeRefs(e)), f,
+		entryFormFields(t, c, members, src), e))
 }
 
 func first(v []string) string {
@@ -370,7 +481,7 @@ func (a *App) entryUpdate(w http.ResponseWriter, r *http.Request, c *core.Collec
 		a.fail(w, r, err)
 		return
 	}
-	members, err := a.svc.ListMembers(ctx, actor, c.ID)
+	members, agents, err := a.entryPeople(r, c)
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -379,7 +490,9 @@ func (a *App) entryUpdate(w http.ResponseWriter, r *http.Request, c *core.Collec
 	fields := entryFormFields(t, c, members, func(n string) []string { return r.PostForm[n] })
 	title, body := f.Val("title"), f.Val("body")
 	tags := splitList(f.Val("tags"))
-	in := core.UpdateEntryInput{Title: &title, Body: &body, Tags: &tags, Data: entryData(t, r, true)}
+	// The form always shows the whole picker, so what is posted is the full set.
+	assignees := append([]string{}, r.PostForm["assignees"]...)
+	in := core.UpdateEntryInput{Title: &title, Body: &body, Tags: &tags, Data: entryData(t, r, true), Assignees: &assignees}
 	// Only send the primary date when the user changed it, so saving does not
 	// round the stored instant to the minute.
 	if t.DateField == "" {
@@ -389,7 +502,7 @@ func (a *App) entryUpdate(w http.ResponseWriter, r *http.Request, c *core.Collec
 	}
 	if _, err := a.svc.UpdateEntry(ctx, actor, e.ID, in); err != nil {
 		if applyEntryErrors(f, fields, t, err) {
-			a.render(w, r, formStatus(err), "entry_form.html", a.entryFormData(c, t, members, f, fields, e))
+			a.render(w, r, formStatus(err), "entry_form.html", a.entryFormData(c, t, newAssigneePicker(members, agents, assignees), f, fields, e))
 			return
 		}
 		a.fail(w, r, err)

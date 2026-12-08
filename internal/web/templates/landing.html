@@ -1,89 +1,181 @@
 {{define "content"}}
-<section class="hero">
-  <div class="container hero-grid">
-    <div>
-      <span class="eyebrow">Open source · self-hosted · MIT</span>
-      <h1>A shared memory for your <em>AI agents</em></h1>
-      <p class="lead">Memi gives Claude and any MCP-capable agent a place to remember things: expenses, debts, reminders, events, goals and notes. Keep it personal, or share it with your household so everyone's agents read and write the same notebook.</p>
-      <div class="cluster">
-        {{if .User}}<a class="btn btn-primary btn-lg" href="/app">Open app</a>
-        {{else}}{{if .SignupOpen}}<a class="btn btn-primary btn-lg" href="/signup">Create your memory</a>{{end}}<a class="btn btn-lg" href="/login">Sign in</a>{{end}}
-        <a class="btn btn-ghost btn-lg" href="#how">How it works</a>
+<section class="home" aria-labelledby="h-hero">
+  <div class="container">
+    <div class="mosaic">
+      <div class="w w-hero hue-pink">
+        <h1 id="h-hero">One memory for every agent in the house.</h1>
+        <div>
+          <p>Claude, Grok and Cursor write to the same shared memory. You and your household read it back here. Every entry says who wrote it, and through which agent.</p>
+          <div class="cluster">
+            {{if .User}}<a class="btn btn-ink btn-lg" href="/app">Open app</a>
+            {{else}}{{if .SignupOpen}}<a class="btn btn-ink btn-lg" href="/signup">Create your memory</a>{{end}}<a class="btn btn-line btn-lg" href="/login">Sign in</a>{{end}}
+          </div>
+        </div>
+      </div>
+
+      <div class="w hue-lime" aria-label="Example: spent this month">
+        <div class="w-k"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M7 15h3"/></svg>Spent this month</div>
+        <div class="w-n"><span data-count>1.94</span><small>M</small></div>
+        <div class="w-s">COP across 14 expenses, groceries the biggest</div>
+        <div class="w-by"><span class="who" aria-hidden="true">A</span>Ana via Claude, 2 min ago</div>
+      </div>
+
+      <div class="w hue-blue" aria-label="Example: coming up">
+        <div class="w-k"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Coming up</div>
+        <div class="w-n"><span data-count>3</span></div>
+        <div class="w-s">Renew car insurance in 6 days</div>
+        <div class="w-by"><span class="who" aria-hidden="true">L</span>Luis via Grok</div>
+      </div>
+
+      <div class="w hue-orange" aria-label="Example: who owes whom">
+        <div class="w-k"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h12l-3-3M17 17H5l3 3"/></svg>Who owes whom</div>
+        <div class="w-n"><span data-count>60</span><small>K</small></div>
+        <div class="w-s">COP that Luis owes Ana for Friday's dinner</div>
+        <div class="w-by"><span class="who" aria-hidden="true">A</span>Ana via Claude</div>
+      </div>
+
+      <div class="w hue-lavender" aria-label="Example: entries remembered">
+        <div class="w-k"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6c0 2.2 1.2 3.6 2.4 4.8.8.8 1.1 1.6 1.1 2.7V18h5v-1.5c0-1.1.3-1.9 1.1-2.7C16.8 12.6 18 11.2 18 9a6 6 0 0 0-6-6zM10 21h4"/></svg>Remembered</div>
+        <div class="w-n"><span data-count>212</span></div>
+        <div class="w-s">entries from 3 agents and 2 people</div>
+        <div class="w-by">Claude · Grok · Cursor</div>
       </div>
     </div>
-    <div class="notebook" aria-label="Example of a shared household memory">
-      <div class="nb-head"><span aria-hidden="true">📒</span> Casa <span class="badge badge-teal" style="margin-left:auto">shared · 2 people</span></div>
-      <div class="bubble"><b>Ana to Claude</b>We spent 40 on dinner, split it with Luis.</div>
-      <div class="bubble agent"><b>Claude</b>Saved the expense. Luis owes you 20.00.</div>
-      <div class="nb-entry"><span class="ico" aria-hidden="true">💸</span><div class="grow">Dinner out<small>dining · Ana via Claude on laptop</small></div><span class="amt">40.00 EUR</span></div>
-      <div class="nb-entry"><span class="ico" aria-hidden="true">🔔</span><div class="grow">Renew car insurance<small>due 14 Mar · Luis</small></div><span class="badge badge-warn">in 6 days</span></div>
-      <div class="nb-entry"><span class="ico" aria-hidden="true">🎯</span><div class="grow">Summer trip fund<small>1,200 of 3,000 EUR</small><div class="bar-track nb-bar"><div class="bar-fill" style="width:40%"></div></div></div></div>
-    </div>
+    <div class="mosaic-note"><span>Example household. Ana, Luis and their numbers are made up; yours come from your own agents.</span><span>Works with Claude Code, Claude Desktop, Cursor and any MCP client.</span></div>
   </div>
 </section>
 
-<section class="band alt" id="how">
+<section class="section" id="how" aria-labelledby="h-how">
   <div class="container">
     <div class="section-head">
-      <h2>Up and running in three steps</h2>
-      <p class="muted">No SaaS account, no data leaving your server. Your agents talk to Memi over the Model Context Protocol.</p>
+      <h2 id="h-how">From docker compose to remembered.</h2>
+      <p>No SaaS account and no data leaving your server. Your agents talk to Memi over the Model Context Protocol.</p>
     </div>
-    <ol class="steps">
-      <li><h3>Self-host it</h3><p class="muted">One Docker Compose file starts Memi and PostgreSQL. Put it behind your own domain.</p></li>
-      <li><h3>Create a token</h3><p class="muted">Sign up, open <strong>API tokens</strong>, and create one per agent. Choose read-only or read and write.</p></li>
-      <li><h3>Connect your agent</h3><p class="muted">Add Memi as an MCP server. Your agent can now remember, search and summarize.</p></li>
-    </ol>
-    <div class="connect">
-      <p class="label">Connect Claude Code</p>
-      {{template "copybox" (dict "ID" "snip-connect" "Text" .ClaudeCmd)}}
-      <p class="muted small">Other MCP clients (Claude Desktop, Cursor, and more) take the same URL and header; the app shows a ready-made JSON config when you create a token.</p>
-    </div>
-  </div>
-</section>
-
-<section class="band" id="use-cases">
-  <div class="container">
-    <div class="section-head"><h2>Made for how households actually work</h2></div>
-    <div class="grid-2">
-      <div class="usecase"><h3>A couple managing a household</h3><p>Ana tells her agent about the groceries; Luis asks his who owes what this month. Expenses, debts, reminders, events and goals live in one shared collection, with each entry showing who and which agent wrote it.</p>
-        <div class="chips" aria-label="Examples"><span class="chip">Expenses</span><span class="chip">Debts</span><span class="chip">Reminders</span><span class="chip">Events</span><span class="chip">Goals</span><span class="chip">Notes</span></div></div>
-      <div class="usecase"><h3>Solo memory that follows you</h3><p>Your own private collection remembers decisions, preferences and facts across every conversation and every tool. Ask "what did I decide about the car?" and any connected agent can answer.</p></div>
-    </div>
-  </div>
-</section>
-
-<section class="band alt" id="features">
-  <div class="container">
-    <div class="section-head"><h2>Everything a memory needs, nothing it doesn't</h2></div>
-    <div class="grid-3">
-      <div class="feature"><h3><span class="fi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h6"/></svg></span>Typed, customizable memories</h3><p>Expenses, reminders and notes come built in. Add your own types with fields like money, date, person and select.</p></div>
-      <div class="feature"><h3><span class="fi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c1.7.8 2.9 2.4 3.5 5.2"/></svg></span>Collections and roles</h3><p>Keep a private collection and share others by invite link. Owners, editors and viewers decide who can change what.</p></div>
-      <div class="feature"><h3><span class="fi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></span>Dashboards</h3><p>Totals, breakdowns and upcoming lists, computed on the server and shown without any chart library.</p></div>
-      <div class="feature"><h3><span class="fi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 11.5-8.6 8.6a5 5 0 0 1-7-7l9-9a3.3 3.3 0 0 1 4.7 4.7l-9 9a1.7 1.7 0 0 1-2.4-2.4l8.3-8.3"/></svg></span>Attachments</h3><p>Keep the receipt or the PDF next to the entry it belongs to, stored in your own database.</p></div>
-      <div class="feature"><h3><span class="fi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 8-5 4 5 4M16 8l5 4-5 4M14 5l-4 14"/></svg></span>MCP and REST API</h3><p>Agents connect over MCP; scripts and automations use the same data through a plain JSON API.</p></div>
-      <div class="feature"><h3><span class="fi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.2 8 8 9 4.8-1 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span>Open source, yours</h3><p>MIT licensed Go and PostgreSQL. Your data stays on your server and tokens can be revoked any time.</p></div>
+    <div class="bento">
+      <div class="w span-4">
+        <ol class="steps">
+          <li><h3>Self-host it</h3><p>One Docker Compose file starts Memi and PostgreSQL. Put it behind your own domain.</p></li>
+          <li><h3>Create a token</h3><p>Open <strong>API tokens</strong> and make one per agent, read-only or read and write.</p></li>
+          <li><h3>Connect your agent</h3><p>Add Memi as an MCP server. It can now remember, search and summarize.</p></li>
+        </ol>
+        <p class="label">Connect Claude Code</p>
+        {{template "copybox" (dict "ID" "snip-connect" "Text" .ClaudeCmd)}}
+        <p class="muted small">Claude Desktop, Cursor and other MCP clients take the same URL and header; the app shows a ready-made JSON config when you create a token.</p>
+      </div>
+      <div class="w span-2" aria-label="Example conversation">
+        <h3>Say it once</h3>
+        <p class="w-p">Your agent saves it with your name on it.</p>
+        <div class="w-foot chat">
+          <div class="msg msg-me"><b>Ana</b>We spent 120,000 on dinner, split it with Luis.</div>
+          <div class="msg msg-agent"><b>Claude</b>Saved. Luis owes you 60,000.</div>
+          <div class="saved"><span class="entry-ico hue-orange" aria-hidden="true">🤝</span><div class="grow">Luis owes Ana<small>debt · Ana via Claude</small></div><span class="amt">60,000</span></div>
+        </div>
+      </div>
     </div>
   </div>
 </section>
 
-<section class="band" id="self-host">
+<section class="section" id="use-cases" aria-labelledby="h-use">
   <div class="container">
     <div class="section-head">
-      <h2>Self-host in a few minutes</h2>
-      <p class="muted">Memi is a single container plus PostgreSQL.</p>
+      <h2 id="h-use">For a household, or just for you.</h2>
+      <p>Share a collection with the people you live with, or keep a private one that every tool you use can read.</p>
     </div>
-    <div class="grid-2">
-      <div>
+    <div class="bento">
+      <div class="w span-3">
+        <h3>A couple running a home</h3>
+        <p class="w-p">Ana tells her agent about the groceries; Luis asks his who owes what this month. Expenses, debts, reminders, events and goals live in one shared collection, and every entry shows who wrote it and through which agent.</p>
+        <div class="w-foot chips" aria-label="Built-in types">
+          <span class="chip hue-lime">💸 Expenses</span><span class="chip hue-orange">🤝 Debts</span><span class="chip hue-blue">⏰ Reminders</span><span class="chip hue-blue">📅 Events</span><span class="chip hue-pink">🎯 Goals</span><span class="chip hue-lavender">📝 Notes</span>
+        </div>
+      </div>
+      <div class="w span-3 hue-lavender">
+        <h3>A memory that follows you</h3>
+        <p class="w-p">Your private collection keeps decisions, preferences and facts across every conversation and every tool.</p>
+        <div class="w-foot chat">
+          <div class="msg msg-me"><b>You</b>What did I decide about the car?</div>
+          <div class="msg msg-agent"><b>Cursor</b>On 12 Nov you chose to keep it until March and sell before the insurance renews.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="features" aria-labelledby="h-feat">
+  <div class="container">
+    <div class="section-head">
+      <h2 id="h-feat">Everything a memory needs. Nothing it doesn't.</h2>
+      <p>One Go binary and PostgreSQL. No object store, no queue, no tracking.</p>
+    </div>
+    <div class="bento">
+      <div class="w span-3">
+        <h3>Types you shape</h3>
+        <p class="w-p">Seven built in. Add your own with typed fields, and agents learn them automatically.</p>
+        <div class="w-foot chips" aria-label="Field kinds">
+          <span class="chip">Text</span><span class="chip">Number</span><span class="chip">Money</span><span class="chip">Date</span><span class="chip">Select</span><span class="chip">Person</span><span class="chip">URL</span><span class="chip">Yes / no</span>
+        </div>
+      </div>
+      <div class="w span-3 hue-lime">
+        <h3>Dashboards that add up</h3>
+        <p class="w-p">Totals, breakdowns and upcoming lists, computed on your server.</p>
+        <div class="w-foot mini-bars" aria-label="Example: spending by category">
+          <div><span>Groceries</span><i class="b-100"></i></div>
+          <div><span>Home</span><i class="b-60"></i></div>
+          <div><span>Transport</span><i class="b-30"></i></div>
+        </div>
+      </div>
+      <div class="w span-2">
+        <h3>Collections and roles</h3>
+        <p class="w-p">Share by invite link. Owners, editors and viewers.</p>
+        <div class="w-foot people">
+          <div class="person"><span class="who hue-pink-who" aria-hidden="true">A</span>Ana<span class="badge badge-pink">owner</span></div>
+          <div class="person"><span class="who hue-blue-who" aria-hidden="true">L</span>Luis<span class="badge">editor</span></div>
+        </div>
+      </div>
+      <div class="w span-2 hue-orange">
+        <h3>Receipts stay with the entry</h3>
+        <p class="w-p">Files live in your own database, so one backup covers everything.</p>
+        <div class="file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><div>receipt-supermarket.pdf<small>84 KB · Luis</small></div></div>
+      </div>
+      <div class="w span-2">
+        <h3>MCP and a plain API</h3>
+        <p class="w-p">Agents use tools; scripts and phone shortcuts use JSON.</p>
+        <div class="w-foot"><div class="code-line"><span>remember</span> · <span>search</span> · <span>aggregate</span></div><div class="code-line">GET /api/v1/entries</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="self-host" aria-labelledby="h-self">
+  <div class="container">
+    <div class="section-head">
+      <h2 id="h-self">Self-host in a few minutes.</h2>
+      <p>A single container plus PostgreSQL. MIT licensed, and your data never leaves your server.</p>
+    </div>
+    <div class="bento">
+      <div class="w span-3">
         <h3>Docker Compose</h3>
-        {{template "copybox" (dict "ID" "snip-compose" "Text" "git clone https://github.com/Dash-AI-Tools/memi && cd memi\ncp .env.example .env   # set POSTGRES_PASSWORD and MEMI_BASE_URL\ndocker compose up -d --build")}}
+        <p class="w-p">Clone, set two variables, start. Migrations run on boot.</p>
+        <div class="w-foot">{{template "copybox" (dict "ID" "snip-compose" "Text" "git clone https://github.com/Dash-AI-Tools/memi && cd memi\ncp .env.example .env   # set POSTGRES_PASSWORD and MEMI_BASE_URL\ndocker compose up -d --build")}}</div>
       </div>
-      <div>
+      <div class="w span-3">
         <h3>Dokploy</h3>
-        <p class="muted">Create a <strong>Compose</strong> service from the GitHub repository <code>Dash-AI-Tools/memi</code>, set <code>POSTGRES_PASSWORD</code> and <code>MEMI_BASE_URL</code> (your public https URL) in its environment, attach your domain to the <code>memi</code> service on port 8080, and deploy.</p>
-        {{template "copybox" (dict "ID" "snip-dokploy" "Text" "POSTGRES_PASSWORD=<long random string>\nMEMI_BASE_URL=https://memi.example.com")}}
+        <p class="w-p">Create a <strong>Compose</strong> service from <code>Dash-AI-Tools/memi</code>, set <code>POSTGRES_PASSWORD</code> and <code>MEMI_BASE_URL</code>, attach your domain to the <code>memi</code> service on port 8080, and deploy.</p>
+        <div class="w-foot">{{template "copybox" (dict "ID" "snip-dokploy" "Text" "POSTGRES_PASSWORD=<long random string>\nMEMI_BASE_URL=https://memi.example.com")}}</div>
       </div>
     </div>
-    <p class="muted">Then open your URL, {{if .SignupOpen}}<a href="/signup">create the first account</a>{{else}}create the first account{{end}}, and set <code>MEMI_ALLOW_SIGNUP=false</code> once everyone is in; people can still join through invite links.</p>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="h-close">
+  <div class="container">
+    <div class="w hue-pink close-cta">
+      <div>
+        <h2 id="h-close">Give your agents one memory.</h2>
+        <p class="w-p">Then open your URL, {{if .SignupOpen}}<a href="/signup">create the first account</a>{{else}}create the first account{{end}}, and set <code>MEMI_ALLOW_SIGNUP=false</code> once everyone is in. People can still join through invite links.</p>
+      </div>
+      {{if .User}}<a class="btn btn-ink btn-lg" href="/app">Open app</a>{{else if .SignupOpen}}<a class="btn btn-ink btn-lg" href="/signup">Create your memory</a>{{else}}<a class="btn btn-ink btn-lg" href="/login">Sign in</a>{{end}}
+    </div>
   </div>
 </section>
 {{end}}

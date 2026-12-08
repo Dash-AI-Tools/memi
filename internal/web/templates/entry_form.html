@@ -1,8 +1,8 @@
 {{define "content"}}
-<div class="container page container-narrow-form">
+<div class="container container-form page">
   <div class="page-head"><div>
     <h1>{{if .Entry}}Edit entry{{else}}New {{lower .Type.Name}}{{end}}</h1>
-    <p class="muted"><span aria-hidden="true">{{.Type.Icon}}</span> {{.Type.Name}}{{with .Type.Description}} · {{.}}{{end}}</p>
+    <p class="muted"><span aria-hidden="true">{{.Type.Icon}}</span> {{.Type.Name}} · saves to {{.Collection.Name}}</p>
   </div></div>
   <form class="card" method="post" action="{{.Action}}" novalidate>
     {{template "formmsg" .Form}}
@@ -40,6 +40,20 @@
     {{if .ShowDate}}{{template "field" (dict "F" .Form "Name" "date" "Label" "When" "Type" "datetime-local" "Optional" true "Hint" (print "Time in " .Collection.Timezone))}}{{end}}
     {{template "textarea" (dict "F" .Form "Name" "body" "Label" "Description" "Optional" true "Rows" 5 "Max" 100000)}}
     {{template "field" (dict "F" .Form "Name" "tags" "Label" "Tags" "Optional" true "Hint" "Separate tags with commas, e.g. trip, 2026" "Placeholder" "trip, family")}}
+    {{$aerr := .Form.Err "assignees"}}
+    <fieldset class="field assign{{if $aerr}} has-error{{end}}"{{if $aerr}} aria-describedby="e-assignees"{{end}}>
+      <legend>Assigned to <span class="muted small">(optional)</span></legend>
+      <div class="assign-group" role="group" aria-label="People">
+        {{range .Assign.People}}<label class="assign-pick"><input type="checkbox" name="assignees" value="{{.Value}}"{{if .Checked}} checked{{end}}> <span>{{.Label}}</span></label>
+        {{end}}
+      </div>
+      {{if .Assign.Agents}}<div class="assign-group" role="group" aria-label="Agents">
+        {{range .Assign.Agents}}<label class="assign-pick"><input type="checkbox" name="assignees" value="{{.Value}}"{{if .Checked}} checked{{end}}> {{template "agentglyph"}}<span>{{.Label}} <span class="muted small">{{.Sub}}</span></span></label>
+        {{end}}
+      </div>{{end}}
+      <div class="hint">Who should act on it. Agents are the API tokens of this collection's members.</div>
+      {{with $aerr}}<div class="field-error" id="e-assignees">{{.}}</div>{{end}}
+    </fieldset>
     <div class="form-actions">
       <button class="btn btn-primary" type="submit">{{if .Entry}}Save changes{{else}}Save entry{{end}}</button>
       <a class="btn btn-ghost" href="{{.Cancel}}">Cancel</a>

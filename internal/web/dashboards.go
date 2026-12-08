@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/Dash-AI-Tools/memi/internal/core"
@@ -45,13 +46,14 @@ func (a *App) dashboardIn(r *http.Request, c *core.Collection) (*core.Dashboard,
 type bar struct{ Label, Value, Width string }
 
 type viewOut struct {
-	Title, Kind, Class, Error string
-	Total                     int
-	Rows                      []entryRow
-	Headers                   []string
-	Table                     [][]fieldVal
-	Metric, Sub               string
-	Bars                      []bar
+	Title, Kind, Class, Hue, Example, Error string
+	AddHref                                 string
+	Total                                   int
+	Rows                                    []entryRow
+	Headers                                 []string
+	Table                                   [][]fieldVal
+	Metric, Sub                             string
+	Bars                                    []bar
 }
 
 // formatValue renders an aggregate value: money with its currency, counts as
@@ -125,7 +127,6 @@ func (a *App) buildViewOut(c *core.Collection, vr core.ViewResult, types []core.
 		default:
 			out.Metric = formatValue(vr.Op, vr.Value, vr.Currency)
 		}
-		out.Sub = metricSub(vr)
 	case core.ViewBreakdown:
 		max := 0.0
 		for _, g := range vr.Groups {
@@ -145,15 +146,46 @@ func (a *App) buildViewOut(c *core.Collection, vr core.ViewResult, types []core.
 	return out
 }
 
-func metricSub(vr core.ViewResult) string {
+// metricSub says in plain words what a metric adds up, e.g. "Total of 3 expenses".
+func metricSub(vr core.ViewResult, types []string, idx map[string]*core.EntryType) string {
 	if vr.Op == core.OpCount || vr.Op == "" {
 		return ""
 	}
-	n := "1 entry"
-	if vr.Count != 1 {
-		n = formatNumber(float64(vr.Count), 0) + " entries"
+	noun := "entry"
+	if len(types) == 1 {
+		if t := idx[types[0]]; t != nil && t.Name != "" {
+			noun = strings.ToLower(t.Name)
+		}
 	}
-	return vr.Op + " of " + humanKey(vr.Field) + " over " + n
+	if vr.Count == 0 {
+		return "No " + nounPlural(noun) + " yet"
+	}
+	n := formatNumber(float64(vr.Count), 0) + " "
+	if vr.Count == 1 {
+		n += noun
+	} else {
+		n += nounPlural(noun)
+	}
+	switch vr.Op {
+	case core.OpAvg:
+		return "Average of " + n
+	case core.OpMin:
+		return "Lowest of " + n
+	case core.OpMax:
+		return "Highest of " + n
+	}
+	return "Total of " + n
+}
+
+// nounPlural makes an English plural of a lower-case noun: entry→entries, expense→expenses.
+func nounPlural(s string) string {
+	switch {
+	case strings.HasSuffix(s, "y") && len(s) > 1 && !strings.ContainsAny(s[len(s)-2:len(s)-1], "aeiou"):
+		return s[:len(s)-1] + "ies"
+	case strings.HasSuffix(s, "s"), strings.HasSuffix(s, "x"), strings.HasSuffix(s, "ch"), strings.HasSuffix(s, "sh"):
+		return s + "es"
+	}
+	return s + "s"
 }
 
 func (a *App) dashboardView(w http.ResponseWriter, r *http.Request, c *core.Collection) {
@@ -195,8 +227,22 @@ func (a *App) dashboardView(w http.ResponseWriter, r *http.Request, c *core.Coll
 	}
 	idx := typeIndex(types)
 	views := make([]viewOut, 0, len(res.Views))
-	for _, vr := range res.Views {
-		views = append(views, a.buildViewOut(c, vr, types, idx))
+	for i, vr := range res.Views {
+		vo := a.buildViewOut(c, vr, types, idx)
+		if i < len(res.Dashboard.Views) {
+			vo.Hue = viewHue(res.Dashboard.Views[i].Filter.Types)
+			vo.Example = viewExample(res.Dashboard.Views[i].Filter.Types)
+			if vr.Kind == core.ViewMetric && vr.Error == "" {
+				vo.Sub = metricSub(vr, res.Dashboard.Views[i].Filter.Types, idx)
+			}
+			if canEdit(c.Role) {
+				vo.AddHref = collPath(c, "entries", "new")
+				if ts := res.Dashboard.Views[i].Filter.Types; len(ts) == 1 {
+					vo.AddHref += "?type=" + url.QueryEscape(ts[0])
+				}
+			}
+		}
+		views = append(views, vo)
 	}
 	data["Views"] = views
 	a.render(w, r, http.StatusOK, "dashboard.html", data)

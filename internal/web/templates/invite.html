@@ -8,7 +8,7 @@
   {{else}}
     <h1>You are invited</h1>
     <p class="sub"><strong>{{.Preview.CollectionName}}</strong>{{with .Preview.InvitedBy}} · invited by {{.}}{{end}}</p>
-    <p>You will join as <span class="badge badge-teal">{{.Preview.Role}}</span>. The invite expires {{date .Preview.ExpiresAt}}.</p>
+    <p>You will join as <span class="badge badge-pink">{{.Preview.Role}}</span>. The invite expires {{date .Preview.ExpiresAt}}.</p>
     {{if .User}}
       <form method="post" action="/invite/{{.Code}}/accept">
         <p class="muted small">Signed in as {{.User.Name}} ({{.User.Email}}).</p>

@@ -16,8 +16,9 @@ func (a *App) tokenRoutes() {
 // newToken is a freshly created token with its connection snippets. The
 // secret exists only in this response.
 type newToken struct {
-	Name, Secret              string
-	ClaudeCode, MCPJSON, Curl string
+	Name, Secret                          string
+	ClaudeCode, MCPJSON, CursorJSON, Curl string
+	URL                                   string // the MCP endpoint
 }
 
 func (a *App) snippets(name, secret string) *newToken {
@@ -27,10 +28,16 @@ func (a *App) snippets(name, secret string) *newToken {
 		"headers": map[string]string{"Authorization": "Bearer " + secret},
 	}}}
 	js, _ := json.MarshalIndent(cfg, "", "  ")
+	// Cursor's mcp.json takes url and headers; the transport is inferred.
+	cur, _ := json.MarshalIndent(map[string]any{"mcpServers": map[string]any{"memi": map[string]any{
+		"url": base + "/mcp", "headers": map[string]string{"Authorization": "Bearer " + secret},
+	}}}, "", "  ")
 	return &newToken{
 		Name: name, Secret: secret,
 		ClaudeCode: `claude mcp add --transport http memi ` + base + `/mcp --header "Authorization: Bearer ` + secret + `"`,
 		MCPJSON:    string(js),
+		CursorJSON: string(cur),
+		URL:        base + "/mcp",
 		Curl: "curl -X POST " + base + "/api/v1/entries \\\n" +
 			"  -H \"Authorization: Bearer " + secret + "\" \\\n" +
 			"  -H \"Content-Type: application/json\" \\\n" +
@@ -54,14 +61,7 @@ func (a *App) renderTokens(w http.ResponseWriter, r *http.Request, status int, f
 		a.fail(w, r, err)
 		return
 	}
-	names := map[string]string{}
-	opts := []Option{{"", "Personal collection (default)"}}
-	for _, c := range colls {
-		names[c.ID] = c.Name
-		if !c.IsPersonal && roleRank(c.Role) >= roleRank(core.RoleEditor) {
-			opts = append(opts, Option{c.Slug, c.Name})
-		}
-	}
+	names, opts := tokenCollectionOptions(colls)
 	a.render(w, r, status, "tokens.html", Data{
 		"Title": "API tokens", "Nav": "tokens", "Form": f, "Tokens": tokens,
 		"CollectionNames": names, "CollectionOptions": opts, "New": nt,

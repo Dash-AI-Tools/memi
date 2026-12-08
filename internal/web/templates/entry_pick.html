@@ -1,10 +1,10 @@
 {{define "content"}}
-<div class="container page">
+<div class="container container-form page">
   <div class="page-head"><div><h1>New entry</h1><p class="muted">What would you like to remember?</p></div></div>
-  <ul class="pick-grid">
+  <ul class="pick-list">
     {{range .Types}}<li><a class="card pick" href="{{collURL $.Collection "entries" "new"}}?type={{.Key}}">
-      <span class="pick-ico" aria-hidden="true">{{.Icon}}</span>
-      <span><strong>{{.Name}}</strong>{{with .Description}}<br><span class="muted small">{{.}}</span>{{end}}</span>
+      <span class="pick-ico hue-{{hue .Key}}" aria-hidden="true">{{.Icon}}</span>
+      <span><span class="pick-t">{{.Name}}</span><span class="muted small">{{if .Fields}}{{range $i, $f := .Fields}}{{if $i}} · {{end}}{{$f.Label}}{{end}}{{else}}A title and a description{{end}}</span></span>
     </a></li>
     {{end}}
   </ul>

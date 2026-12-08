@@ -121,6 +121,15 @@ func (ev *env) compile(ctx context.Context, f Filter) (*plan, error) {
 		p.conds = append(p.conds, "e.created_by = "+p.b.add(id)+"::uuid")
 	}
 
+	// assignee
+	if a := strings.TrimSpace(f.Assignee); a != "" {
+		cond, err := p.assigneeCond(ctx, a)
+		if err != nil {
+			return nil, err
+		}
+		p.conds = append(p.conds, cond)
+	}
+
 	// primary date range
 	if err := p.addRange(f); err != nil {
 		return nil, err

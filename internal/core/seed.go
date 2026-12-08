@@ -34,11 +34,10 @@ func DefaultTypes() []EntryType {
 		},
 		{
 			Key: "task", Name: "Task", Icon: "✅", Color: "#059669", DateField: "due",
-			Description: "A to-do, optionally with a due date and an assignee (a member of the collection). Set done to true when finished.",
+			Description: "A to-do, optionally with a due date. Say who should do it with the entry's assignees (people or agents). Set done to true when finished.",
 			Fields: []FieldDef{
 				{Key: "due", Label: "Due", Kind: KindDate},
 				{Key: "done", Label: "Done", Kind: KindBoolean},
-				{Key: "assignee", Label: "Assignee", Kind: KindPerson},
 			},
 		},
 		{

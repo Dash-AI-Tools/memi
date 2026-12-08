@@ -8,7 +8,7 @@ Memi exposes its memory to AI agents through the Model Context Protocol. This pa
 - Transport: Streamable HTTP, stateless: there is no server-side session, so every request is authenticated on its own and a server restart or a proxy in front loses nothing.
 - Auth: `Authorization: Bearer memi_...` on every request. Without a valid token the server answers HTTP 401 with `WWW-Authenticate: Bearer` (a missing header gets a plain-text message that shows the expected header).
 
-Create tokens in the web app (Tokens page). A token acts as its owner: tool calls follow the same roles as the web app (owner, editor, viewer) and the token's scope. A `read` token can use every tool except those that write (`save_type`, `remember`, `update_entry`, `delete_entry`, `attach_file`, `save_dashboard`); those return an error saying the token has read-only scope. Non-members of a collection get "not found", never "forbidden".
+Create tokens in the web app (Tokens page). A token acts as its owner: tool calls follow the same roles as the web app (owner, editor, viewer) and the token's scope. A `read` token can use every tool except those that write (`save_type`, `remember`, `update_entry`, `delete_entry`, `attach_file`, `annotate`, `delete_annotation`, `save_dashboard`); those return an error saying the token has read-only scope. Non-members of a collection get "not found", never "forbidden".
 
 Client setup snippets are in the [README](../README.md#connect-your-agent).
 
@@ -55,7 +55,7 @@ Result: `name`, `email`, `token_name`, `scope` (`read` or `write`), `default_col
 
 ### list_collections
 
-Collections you belong to, with role, timezone and currency, and a `members` list (`name`, `role`) for each. No parameters. Result: `{"collections": [...]}` with the same collection fields as `whoami`.
+Collections you belong to, with role, timezone and currency, a `members` list (`name`, `role`) and an `agents` list (`name`, `owner`, `ref`: members' active API tokens, which entries can be assigned to) for each. No parameters. Result: `{"collections": [...]}` with the same collection fields as `whoami`.
 
 ### list_types
 
@@ -118,6 +118,7 @@ Create an entry. Needs a `write` token and the editor role.
 | `data` | object | depends on type | Field values by field key. Required fields must be present; unknown keys are rejected. |
 | `tags` | string[] | no | Lowercased and trimmed; at most 32 tags of up to 64 characters. |
 | `date` | string | no | Sets the type's date field when it has one (so `date` on an `expense` sets `spent_on`); for types without a date field it sets the primary date directly. |
+| `assignees` | string[] | no | People and agents to assign: `"me"`, a member name, email or user id, or `"agent:"` plus a token name or id (`"agent:me"` is the calling token). At most 20. `list_collections` lists each collection's agents. |
 
 At least one of `title` or `body` is required. When no date is given, the primary date is the time of creation.
 
@@ -150,6 +151,7 @@ Search entries with the shared filter model (see below).
 | `types` | string[] | Type keys; entries of any listed type. |
 | `tags` | string[] | Entries having all listed tags. |
 | `author` | string | `"me"`, email, display name, or user id. |
+| `assignee` | string | A person (`"me"`, name, email, user id), an agent (`"agent:<token name or id>"`, `"agent:me"`), or `"nobody"` for unassigned entries. |
 | `range` | string | A relative range. |
 | `from`, `to` | string | Absolute bounds, inclusive. |
 | `where` | object[] | Field conditions `{field, op, value}`. |
@@ -157,7 +159,7 @@ Search entries with the shared filter model (see below).
 | `limit` | integer | Default 20, maximum 200. |
 | `offset` | integer | Default 0. |
 
-Result: `total` (the number of matches, regardless of `limit`), `count` (entries in this page), `offset` and `entries`. Each entry has `id`, `collection_id`, `type`, `title`, `body` (an excerpt of up to 500 characters), `data`, `tags`, `date`, `author`, `token_name`, `created_at`, `updated_at` and `attachment_count`; use `get_entry` for the full body and the attachments.
+Result: `total` (the number of matches, regardless of `limit`), `count` (entries in this page), `offset` and `entries`. Each entry has `id`, `collection_id`, `type`, `title`, `body` (an excerpt of up to 500 characters), `data`, `tags`, `date`, `author`, `token_name`, `created_at`, `updated_at`, `attachment_count`, `assignees` and `annotation_count`; use `get_entry` for the full body, the attachments and the notes.
 
 Example, not-done reminders in the next week:
 
@@ -171,7 +173,9 @@ Example, not-done reminders in the next week:
 | --- | --- | --- |
 | `id` | string | yes |
 
-Returns one entry in the same shape as a `remember` result (full body, data, tags, `author`, `token_name`) plus `attachments`, each with `id`, `filename`, `content_type`, `size_bytes` and a download `url`. Download URLs need the same bearer token.
+Returns one entry in the same shape as a `remember` result (full body, data, tags, `author`, `token_name`) plus `attachments`, each with `id`, `filename`, `content_type`, `size_bytes` and a download `url`, and `annotations` (notes, oldest first), each with `id`, `text`, `author`, `token_name` and `created_at`. Download URLs need the same bearer token.
+
+Every entry result carries `assignees`, each with `kind` (`person` or `agent`), `name`, `owner` (agents: the member who owns the token) and `ref` (pass it back in `assignees` or the `assignee` filter).
 
 ### update_entry
 
@@ -186,6 +190,7 @@ Partial update. Needs a `write` token and the editor role.
 | `data` | object | no | Keys are merged into the existing data. A `null` value clears that field. |
 | `tags` | string[] | no | Replaces the tags. |
 | `date` | string | no | Same meaning as in `remember`. |
+| `assignees` | string[] | no | Replaces the assignee set (same references as in `remember`); `[]` unassigns everyone. Omit to keep it. |
 
 ```json
 {"id": "5b0c...", "data": {"done": true}}
@@ -213,6 +218,25 @@ Attach a file to an entry. Needs a `write` token and the editor role.
 | `content_type` | string | no | MIME type; detected from the content when omitted. |
 
 Result: the attachment (`id`, `filename`, `content_type`, `size_bytes`, `url`). Limits: each file up to `MEMI_MAX_UPLOAD_MB` (default 10 MB), at most 20 attachments per entry. Base64 inflates the payload by a third, so large files are better sent through the [REST API](api.md#post-apiv1entriesidattachments).
+
+### annotate
+
+Append a note to an entry without changing the entry. Needs a `write` token and the editor role. An entry can hold up to 200 notes from any mix of people and agents; notes cannot be edited.
+
+| Parameter | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `entry_id` | string | yes | |
+| `text` | string | yes | Plain text, 1 to 10,000 characters. |
+
+Result: the note (`id`, `text`, `author`, `token_name`, `created_at`).
+
+### delete_annotation
+
+| Parameter | Type | Required |
+| --- | --- | --- |
+| `id` | string | yes |
+
+Deletes one note. Only the note's author (through any of their tokens or the web app) or an owner of the collection may; others get a forbidden error. Result: `{"deleted": true, "id": "..."}`.
 
 ### aggregate
 
@@ -313,6 +337,7 @@ New collections get an "Overview" dashboard with: Coming up (events, reminders a
 | `tags` | Entries having all these tags. |
 | `query` | Full-text match over title, body, tags and text field values. Supports quoted phrases, `OR` and `-exclusion` (for example `dentist -cancelled`). Uses the language-neutral `simple` configuration: no stemming, so search for the words as written. |
 | `author` | The person who created the entry: `"me"`, email, display name or user id. |
+| `assignee` | Entries assigned to this person (`"me"`, name, email or user id) or agent (`"agent:<token name or id>"`, `"agent:me"`); `"nobody"` for entries with no assignees. |
 | `range` | One relative range (below). Cannot be combined with `from`/`to`. |
 | `from`, `to` | Absolute bounds, both inclusive. A date-only `to` covers that whole day. |
 | `where` | Conditions on type fields. All must hold. |

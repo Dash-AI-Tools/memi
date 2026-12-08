@@ -1,6 +1,6 @@
-{{define "optsel"}}<div class="field"><label for="{{.ID}}">{{.Label}}</label><select class="select" id="{{.ID}}" name="{{.Name}}">{{$cur := .Value}}{{range .Options}}<option value="{{.Value}}"{{if eq .Value $cur}} selected{{end}}>{{.Label}}</option>{{end}}</select></div>{{end}}
+{{define "optsel"}}<div class="field{{with .Class}} {{.}}{{end}}"><label for="{{.ID}}">{{.Label}}</label><select class="select" id="{{.ID}}" name="{{.Name}}">{{$cur := .Value}}{{range .Options}}<option value="{{.Value}}"{{if eq .Value $cur}} selected{{end}}>{{.Label}}</option>{{end}}</select></div>{{end}}
 
-{{define "optinput"}}<div class="field"><label for="{{.ID}}">{{.Label}}</label><input class="input" id="{{.ID}}" name="{{.Name}}" value="{{.Value}}"{{if .Placeholder}} placeholder="{{.Placeholder}}"{{end}}{{if .List}} list="{{.List}}"{{end}}{{if .Type}} type="{{.Type}}"{{end}}{{if .Hint}} aria-describedby="{{.ID}}-h"{{end}}>{{with .Hint}}<div class="hint" id="{{$.ID}}-h">{{.}}</div>{{end}}</div>{{end}}
+{{define "optinput"}}<div class="field{{with .Class}} {{.}}{{end}}"><label for="{{.ID}}">{{.Label}}</label><input class="input" id="{{.ID}}" name="{{.Name}}" value="{{.Value}}"{{if .Placeholder}} placeholder="{{.Placeholder}}"{{end}}{{if .List}} list="{{.List}}"{{end}}{{if .Type}} type="{{.Type}}"{{end}}{{with .Data}} {{.}}{{end}}{{if .Hint}} aria-describedby="{{.ID}}-h"{{end}}>{{with .Hint}}<div class="hint" id="{{$.ID}}-h">{{.}}</div>{{end}}</div>{{end}}
 
 {{define "whererow"}}{{$p := printf "v.%v.w.%v" .I .J}}{{$id := printf "v-%v-w-%v" .I .J}}<div class="where-row" data-row>
   <div class="field"><label for="{{$id}}-field">Field</label><input class="input" id="{{$id}}-field" name="{{$p}}.field" value="{{.W.Field}}" list="field-keys" placeholder="done"></div>
@@ -9,19 +9,21 @@
   <button type="button" class="btn btn-sm btn-ghost js-only" data-rows-remove>Remove</button>
 </div>{{end}}
 
-{{define "viewform"}}{{$i := .I}}{{$v := .V}}{{$p := printf "v.%v" .I}}{{$id := printf "v-%v" .I}}{{$x := .X}}<fieldset class="view-set{{if $v.Err}} has-error{{end}}" data-row>
-  <legend>View</legend>
+{{define "viewform"}}{{$i := .I}}{{$v := .V}}{{$p := printf "v.%v" .I}}{{$id := printf "v-%v" .I}}{{$x := .X}}<details class="view-set{{if $v.Err}} has-error{{end}}" id="{{$id}}" data-row{{if $v.Spare}} data-spare{{end}}{{if or $v.Err (and (not $v.Title) (not $v.Spare))}} open{{end}}>
+  <summary>{{if $v.Spare}}<span class="vs-title">Add a view</span><span class="vs-meta">Fill in and save</span>{{else}}<span class="vs-title">{{or $v.Title "New view"}}</span><span class="vs-meta">{{range $x.KindOptions}}{{if eq .Value $v.Kind}}{{.Label}}{{end}}{{end}} · {{range $x.WidthOptions}}{{if eq .Value $v.Width}}{{.Label}}{{end}}{{end}}</span>{{end}}{{if $v.Err}}<span class="badge badge-error">Needs a fix</span>{{end}}</summary>
+  <fieldset class="view-set-body">
+  <legend class="sr-only">View {{or $v.Title "New view"}}</legend>
   {{if $v.Err}}<div class="field-error view-err" role="alert">{{$v.Err}}</div>{{end}}
   <div class="field-row">
-    {{template "optinput" (dict "ID" (print $id "-title") "Name" (print $p ".title") "Label" "Title" "Value" $v.Title "Placeholder" "Spent this month")}}
+    <div class="field"><label for="{{$id}}-title">Title</label><input class="input" id="{{$id}}-title" name="{{$p}}.title" value="{{$v.Title}}" placeholder="Spent this month" data-vs-title></div>
     <div class="field-row">
-      {{template "optsel" (dict "ID" (print $id "-kind") "Name" (print $p ".kind") "Label" "Kind" "Value" $v.Kind "Options" $x.KindOptions)}}
+      {{template "optsel" (dict "ID" (print $id "-kind") "Name" (print $p ".kind") "Label" "Kind" "Value" $v.Kind "Options" $x.KindOptions "Class" "vf-kind")}}
       {{template "optsel" (dict "ID" (print $id "-width") "Name" (print $p ".width") "Label" "Width" "Value" $v.Width "Options" $x.WidthOptions)}}
     </div>
   </div>
   <fieldset class="options"><legend>Entry types <span class="muted small">(none selected means all)</span></legend>
-    {{range $x.TypeList}}<label class="check"><input type="checkbox" name="{{$p}}.types" value="{{.Key}}"{{if $v.HasType .Key}} checked{{end}}> {{.Icon}} {{.Name}}</label>
-    {{end}}
+    <div class="type-pills">{{range $x.TypeList}}<label class="check"><input type="checkbox" name="{{$p}}.types" value="{{.Key}}"{{if $v.HasType .Key}} checked{{end}}> {{.Icon}} {{.Name}}</label>
+    {{end}}</div>
   </fieldset>
   <div class="field-row">
     {{template "optsel" (dict "ID" (print $id "-range") "Name" (print $p ".range") "Label" "Date range" "Value" $v.Range "Options" $x.RangeOptions)}}
@@ -36,10 +38,13 @@
   </div>
   <div class="field-row">
     {{template "optsel" (dict "ID" (print $id "-author") "Name" (print $p ".author") "Label" "Author" "Value" $v.Author "Options" $v.AuthorOpts)}}
-    {{template "optsel" (dict "ID" (print $id "-sort") "Name" (print $p ".sort") "Label" "Sort (lists and tables)" "Value" $v.Sort "Options" $x.SortOptions)}}
+    {{template "optsel" (dict "ID" (print $id "-assignee") "Name" (print $p ".assignee") "Label" "Assigned to" "Value" $v.Assignee "Options" $v.AssigneeOpts)}}
+  </div>
+  <div class="field-row">
+    {{template "optsel" (dict "ID" (print $id "-sort") "Name" (print $p ".sort") "Label" "Sort" "Value" $v.Sort "Options" $x.SortOptions "Class" "vf-sort")}}
   </div>
 
-  <div class="label">Conditions on fields <span class="muted small">(all must match)</span></div>
+  <div class="label">Only entries where <span class="muted small">(all must match)</span></div>
   <div data-rows data-rows-next="{{len $v.Where}}">
     <template data-rows-template data-rows-token="__j__">{{template "whererow" (dict "I" $i "J" "__j__" "W" $x.BlankWhere "Ops" $x.WhereOps)}}</template>
     <div data-rows-list class="where-rows">
@@ -50,15 +55,14 @@
   </div>
 
   <div class="field-row">
-    {{template "optinput" (dict "ID" (print $id "-limit") "Name" (print $p ".limit") "Label" "Row limit (lists and tables)" "Value" $v.Limit "Type" "number" "Placeholder" "10")}}
-    {{template "optinput" (dict "ID" (print $id "-columns") "Name" (print $p ".columns") "Label" "Columns (tables)" "Value" $v.Columns "Placeholder" "title, amount, date" "Hint" "Comma separated: title, type, date, author, tags or field keys.")}}
+    {{template "optinput" (dict "ID" (print $id "-limit") "Name" (print $p ".limit") "Label" "Row limit" "Value" $v.Limit "Type" "number" "Placeholder" "10" "Class" "vf-limit")}}
+    {{template "optinput" (dict "ID" (print $id "-columns") "Name" (print $p ".columns") "Label" "Columns" "Value" $v.Columns "Placeholder" "title, amount, date" "Hint" "Comma separated: title, type, date, author, tags or field keys." "Class" "vf-columns")}}
   </div>
   <div class="field-row">
-    {{template "optsel" (dict "ID" (print $id "-op") "Name" (print $p ".op") "Label" "Calculation (metrics and breakdowns)" "Value" $v.Op "Options" $x.OpOptions)}}
-    {{template "optinput" (dict "ID" (print $id "-field") "Name" (print $p ".field") "Label" "Number field (not for count)" "Value" $v.Field "List" "numeric-keys" "Placeholder" "amount")}}
+    {{template "optsel" (dict "ID" (print $id "-op") "Name" (print $p ".op") "Label" "Calculation" "Value" $v.Op "Options" $x.OpOptions "Class" "vf-calc")}}
+    {{template "optinput" (dict "ID" (print $id "-field") "Name" (print $p ".field") "Label" "Number field (not for count)" "Value" $v.Field "List" "numeric-keys" "Placeholder" "amount" "Class" "vf-calc")}}
   </div>
-  {{template "optinput" (dict "ID" (print $id "-group") "Name" (print $p ".group_by") "Label" "Group by (breakdowns)" "Value" $v.GroupBy "List" "group-keys" "Placeholder" "category" "Hint" "type, tag, author, day, week, month or a field key.")}}
-  <div class="cluster">
-    <label class="check"><input type="checkbox" name="{{$p}}.remove" value="1"{{if $v.Remove}} checked{{end}}> Remove this view</label>
-  </div>
-</fieldset>{{end}}
+  {{template "optinput" (dict "ID" (print $id "-group") "Name" (print $p ".group_by") "Label" "Group by" "Value" $v.GroupBy "List" "group-keys" "Placeholder" "category" "Hint" "type, tag, author, day, week, month or a field key." "Class" "vf-group")}}
+  <label class="check"><input type="checkbox" name="{{$p}}.remove" value="1"{{if $v.Remove}} checked{{end}}> Remove this view</label>
+  </fieldset>
+</details>{{end}}

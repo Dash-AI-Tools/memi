@@ -241,7 +241,7 @@ func TestWhereOperators(t *testing.T) {
 	}
 	// field must exist in the filtered types
 	err = f.searchErr(f.ana, Filter{Types: []string{"task"}, Where: []Where{{Field: "amount", Op: "gt", Value: 1}}})
-	if msg := fieldErr(t, err, "where[0]"); !strings.Contains(msg, "assignee") {
+	if msg := fieldErr(t, err, "where[0]"); !strings.Contains(msg, "done") {
 		t.Fatalf("should list valid fields: %s", msg)
 	}
 }

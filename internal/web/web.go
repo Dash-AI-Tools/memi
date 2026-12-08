@@ -94,6 +94,7 @@ func (a *App) routes() {
 	a.dashboardRoutes()
 	a.collectionRoutes()
 	a.tokenRoutes()
+	a.startRoutes()
 	a.accountRoutes()
 	a.mux.HandleFunc("/", a.page404)
 }

@@ -5,9 +5,12 @@
     {{if .CanEdit}}<a class="btn btn-primary" href="{{collURL .Collection "dashboards" "new"}}">New dashboard</a>{{end}}
   </div>
   {{if .Dashboards}}
-  <ul class="pick-grid">
-    {{range .Dashboards}}<li><a class="card pick" href="{{collURL $.Collection "dashboards" .ID}}">
-      <span><strong>{{.Name}}</strong><br><span class="muted small">{{len .Views}} view{{if ne (len .Views) 1}}s{{end}}{{with .Description}} · {{.}}{{end}}</span></span>
+  <ul class="dash-list">
+    {{range .Dashboards}}<li><a class="card dash-card" href="{{collURL $.Collection "dashboards" .ID}}">
+      <h2>{{.Name}}</h2>
+      {{with .Description}}<p class="muted small">{{.}}</p>{{end}}
+      {{if .Views}}<span class="chips">{{range .Views}}<span class="chip{{with viewHue .Filter.Types}} hue-{{.}}{{end}}">{{or .Title "Untitled view"}}</span>{{end}}</span>
+      {{else}}<span class="muted small">No views yet</span>{{end}}
     </a></li>
     {{end}}
   </ul>

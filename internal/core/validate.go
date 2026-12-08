@@ -24,6 +24,9 @@ type env struct {
 	now    time.Time
 	member []Member
 	loaded bool
+
+	agentList    []Agent
+	agentsLoaded bool
 }
 
 func (s *Service) newEnv(ctx context.Context, actor Actor, col *Collection) (*env, error) {

@@ -112,13 +112,16 @@ func TestTimeGroupsChronologicalInCollectionTZ(t *testing.T) {
 
 func TestAggregateFieldGroupsAndErrors(t *testing.T) {
 	f := newFixture(t)
-	f.add(f.ana, CreateEntryInput{Type: "task", Title: "t1", Data: map[string]any{"assignee": "me", "done": true}})
-	f.add(f.ana, CreateEntryInput{Type: "task", Title: "t2", Data: map[string]any{"assignee": f.luisUser.Email, "done": true}})
-	f.add(f.ana, CreateEntryInput{Type: "task", Title: "t3", Data: map[string]any{"assignee": "luis"}})
+	f.add(f.ana, CreateEntryInput{Type: "expense", Title: "e1", Data: map[string]any{"amount": 1, "paid_by": "me"}})
+	f.add(f.ana, CreateEntryInput{Type: "expense", Title: "e2", Data: map[string]any{"amount": 2, "paid_by": f.luisUser.Email}})
+	f.add(f.ana, CreateEntryInput{Type: "expense", Title: "e3", Data: map[string]any{"amount": 3, "paid_by": "luis"}})
+	f.add(f.ana, CreateEntryInput{Type: "task", Title: "t1", Data: map[string]any{"done": true}})
+	f.add(f.ana, CreateEntryInput{Type: "task", Title: "t2", Data: map[string]any{"done": true}})
+	f.add(f.ana, CreateEntryInput{Type: "task", Title: "t3"})
 	by := func(g string) *AggregateResult {
 		return f.agg(f.ana, AggregateRequest{Filter: Filter{Types: []string{"task"}}, GroupBy: g})
 	}
-	r := by("assignee")
+	r := f.agg(f.ana, AggregateRequest{Filter: Filter{Types: []string{"expense"}}, GroupBy: "paid_by"})
 	if len(r.Groups) != 2 || r.Groups[0].Label != "Luis" || r.Groups[0].Value != 2 || r.Groups[1].Label != "Ana" {
 		t.Fatalf("%+v", r.Groups)
 	}

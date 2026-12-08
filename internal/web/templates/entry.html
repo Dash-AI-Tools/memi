@@ -1,14 +1,19 @@
 {{define "content"}}
-<div class="container page">
-  <p class="small"><a href="{{collURL .Collection}}">&larr; Back to feed</a></p>
+<div class="container container-form page">
+  <p class="crumb"><a href="{{collURL .Collection}}">Back to feed</a></p>
   <div class="page-head">
-    <div>
-      <p class="muted small"><span aria-hidden="true">{{.Type.Icon}}</span> {{.Type.Name}}</p>
-      <h1>{{.Title}}</h1>
+    <div class="entry-hero">
+      <span class="entry-ico hue-{{hue .Type.Key}}" aria-hidden="true">{{.Type.Icon}}</span>
+      <div><p class="muted small">{{.Type.Name}}</p><h1>{{.Title}}</h1></div>
     </div>
     {{if .CanEdit}}<div class="cluster">
       <a class="btn" href="{{collURL .Collection "entries" .Entry.ID "edit"}}">Edit</a>
-      <form method="post" action="{{collURL .Collection "entries" .Entry.ID "delete"}}" data-confirm="Delete this entry and its attachments? This cannot be undone."><button class="btn btn-danger" type="submit">Delete</button></form>
+      <details class="menu menu-right">
+        <summary>More</summary>
+        <div class="menu-panel">
+          <form method="post" action="{{collURL .Collection "entries" .Entry.ID "delete"}}" data-confirm="Delete this entry and its attachments? This cannot be undone."><button class="danger" type="submit">Delete entry</button></form>
+        </div>
+      </details>
     </div>{{end}}
   </div>
 
@@ -16,12 +21,32 @@
   <section class="card" aria-label="Details">
     <dl class="kv">
       <dt>Date</dt><dd>{{.When}}</dd>
+      {{if .Entry.Assignees}}<dt>Assigned to</dt><dd class="assignees">{{range .Entry.Assignees}}<span class="assignee">{{if eq .Kind "agent"}}{{template "agentglyph"}}{{end}}{{.Name}}{{if eq .Kind "agent"}} <span class="muted">· {{.Owner}}'s agent</span>{{end}}</span>{{end}}</dd>{{end}}
       {{range .Values}}<dt>{{.Label}}</dt><dd>{{template "fieldvalue" .}}</dd>
       {{end}}
       {{if .Entry.Tags}}<dt>Tags</dt><dd class="tags">{{range .Entry.Tags}}<span class="tag">#{{.}}</span>{{end}}</dd>{{end}}
+      {{if .Entry.Body}}<dt>Description</dt><dd class="prose">{{.Entry.Body}}</dd>{{end}}
     </dl>
-    {{if .Entry.Body}}<h2 class="sub-h">Description</h2><div class="prose">{{.Entry.Body}}</div>{{end}}
     <p class="muted small attrib">Created by {{.By}} on {{.Created}}{{if .Updated}} · updated by {{.Updated}}{{end}}</p>
+  </section>
+
+  <section class="card" id="notes" aria-labelledby="h-notes">
+    <h2 id="h-notes">Notes <span class="muted small">({{len .Notes}})</span></h2>
+    {{if .Notes}}
+    <ol class="notes">
+      {{range .Notes}}<li class="note">
+        <div class="note-head"><span class="note-meta"><span class="note-by">{{.By}}</span> <time class="muted small" datetime="{{.CreatedAt.Format "2006-01-02T15:04:05Z07:00"}}">{{.When}}</time></span>
+          {{if .CanDelete}}<form method="post" action="{{collURL $.Collection "entries" $.Entry.ID "notes" .ID "delete"}}" data-confirm="Delete this note? This cannot be undone."><button class="btn btn-sm btn-ghost note-del" type="submit" aria-label="Delete note by {{.By}} from {{.When}}">Delete</button></form>{{end}}
+        </div>
+        <p class="note-text prose">{{.Text}}</p>
+      </li>{{end}}
+    </ol>
+    {{else}}<p class="muted">No notes yet. People and agents can add follow-ups here without changing the entry.</p>{{end}}
+    {{if .CanEdit}}<form class="note-form" method="post" action="{{collURL .Collection "entries" .Entry.ID "notes"}}" novalidate>
+      {{template "formmsg" .NoteForm}}
+      {{template "textarea" (dict "F" .NoteForm "Name" "text" "Label" "Add a note" "Rows" 3 "Max" 10000)}}
+      <button class="btn" type="submit">Add note</button>
+    </form>{{end}}
   </section>
 
   <section class="card" aria-labelledby="h-att">

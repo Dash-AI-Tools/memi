@@ -39,6 +39,8 @@ func New(svc *core.Service) http.Handler {
 	mux.HandleFunc("PATCH /api/v1/entries/{id}", a.authed(a.updateEntry))
 	mux.HandleFunc("DELETE /api/v1/entries/{id}", a.authed(a.deleteEntry))
 	mux.HandleFunc("POST /api/v1/entries/{id}/attachments", a.authed(a.uploadAttachment))
+	mux.HandleFunc("POST /api/v1/entries/{id}/annotations", a.authed(a.addAnnotation))
+	mux.HandleFunc("DELETE /api/v1/annotations/{id}", a.authed(a.deleteAnnotation))
 	mux.HandleFunc("GET /api/v1/attachments/{id}", a.authed(a.downloadAttachment))
 	mux.HandleFunc("POST /api/v1/aggregate", a.authed(a.aggregate))
 	mux.HandleFunc("/api/v1/", func(w http.ResponseWriter, r *http.Request) {

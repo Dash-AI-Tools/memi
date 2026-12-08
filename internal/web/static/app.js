@@ -88,3 +88,105 @@
   var err = document.getElementById("form-error");
   if (err) err.focus();
 })();
+
+// Widget refresh: landing tiles marked data-count count up once to the value
+// already in the page. The final number is in the HTML, so nothing is hidden
+// without JavaScript or with reduced motion.
+(function () {
+  "use strict";
+  if (navigator.webdriver || !window.matchMedia || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  var els = document.querySelectorAll("[data-count]");
+  if (!els.length) return;
+  var start = null, dur = 1100;
+  var items = [];
+  els.forEach(function (el) {
+    var node = el.firstChild;
+    if (!node || node.nodeType !== 3) return;
+    var text = node.nodeValue.trim();
+    var target = parseFloat(text);
+    if (!isFinite(target)) return;
+    var dec = (text.split(".")[1] || "").length;
+    items.push({ node: node, target: target, dec: dec, text: text });
+    node.nodeValue = (0).toFixed(dec);
+  });
+  var ease = function (t) { return t === 1 ? 1 : 1 - Math.pow(2, -10 * t); };
+  var step = function (ts) {
+    if (start === null) start = ts;
+    var t = Math.min(1, (ts - start) / dur);
+    items.forEach(function (it) {
+      it.node.nodeValue = t === 1 ? it.text : (it.target * ease(t)).toFixed(it.dec);
+    });
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+})();
+
+// Get started: while the guide waits for the agent, check progress every few
+// seconds and move on when it changes. Without JavaScript the page offers a
+// "Check again" link instead.
+(function () {
+  "use strict";
+  var el = document.querySelector("[data-poll]");
+  if (!el || !window.fetch) return;
+  var url = el.getAttribute("data-poll"), stage = el.getAttribute("data-stage"), left = 225; // about 15 minutes
+  function next() { if (--left > 0) setTimeout(tick, 4000); }
+  function tick() {
+    if (document.hidden) return next();
+    fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (d && d.stage && d.stage !== stage) { window.location.assign("/app/start?at=" + encodeURIComponent(d.stage) + "#progress"); return; }
+        next();
+      }, next);
+  }
+  next();
+})();
+
+
+(function () {
+  "use strict";
+  // Keyboard shortcuts: "n" starts a new entry, "/" opens search and focuses it.
+  document.addEventListener("keydown", function (e) {
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+    var t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    if (e.key === "n") {
+      var nav = document.querySelector("[data-new]");
+      if (nav) { e.preventDefault(); window.location.assign(nav.getAttribute("data-new")); }
+    } else if (e.key === "/") {
+      var q = document.getElementById("f-q");
+      if (!q) return;
+      e.preventDefault();
+      var fold = q.closest("details");
+      if (fold) fold.open = true;
+      q.focus();
+    }
+  });
+
+  // Dashboard editor: a folded view's summary follows its title as you type.
+  document.addEventListener("input", function (e) {
+    var t = e.target;
+    if (!t.hasAttribute || !t.hasAttribute("data-vs-title")) return;
+    var out = t.closest("details.view-set");
+    out = out && out.querySelector(".vs-title");
+    if (out) out.textContent = t.value.trim() || "New view";
+  });
+
+  // A link to a folded section (such as an error summary) opens it.
+  function openTarget() {
+    var id = window.location.hash.slice(1);
+    var el = id && document.getElementById(id);
+    if (el && el.tagName === "DETAILS") el.open = true;
+  }
+  window.addEventListener("hashchange", openTarget);
+  openTarget();
+
+  // Feed filters: an open side column on wide screens, a folded pill on narrow ones.
+  var side = document.querySelector("[data-side-open]");
+  if (side && window.matchMedia) {
+    var wide = window.matchMedia("(min-width: 961px)");
+    if (!wide.matches && !side.hasAttribute("data-keep-open")) side.open = false;
+    side.querySelector("summary").addEventListener("click", function (e) { if (wide.matches) e.preventDefault(); });
+    wide.addEventListener("change", function () { if (wide.matches) side.open = true; });
+  }
+})();

@@ -149,7 +149,14 @@ func (s *Service) removeMember(ctx context.Context, collectionID, userID string)
 			return err
 		}
 		// A token whose default collection was just lost falls back to personal.
-		_, err = tx.Exec(ctx, `UPDATE api_tokens SET default_collection_id = NULL WHERE user_id = $2 AND default_collection_id = $1`, collectionID, userID)
+		if _, err := tx.Exec(ctx, `UPDATE api_tokens SET default_collection_id = NULL WHERE user_id = $2 AND default_collection_id = $1`, collectionID, userID); err != nil {
+			return err
+		}
+		// The former member and their agents stop being assignees here.
+		_, err = tx.Exec(ctx, `
+			DELETE FROM entry_assignees a USING entries e
+			WHERE a.entry_id = e.id AND e.collection_id = $1
+			AND (a.user_id = $2 OR a.token_id IN (SELECT id FROM api_tokens WHERE user_id = $2))`, collectionID, userID)
 		return err
 	})
 }

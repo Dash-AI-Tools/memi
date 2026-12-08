@@ -148,7 +148,7 @@ func TestToolsListAndInstructions(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"whoami", "list_collections", "list_types", "save_type", "remember", "search", "get_entry", "update_entry",
-		"delete_entry", "attach_file", "aggregate", "list_dashboards", "get_dashboard", "save_dashboard"}
+		"delete_entry", "attach_file", "annotate", "delete_annotation", "aggregate", "list_dashboards", "get_dashboard", "save_dashboard"}
 	got := map[string]*mcp.Tool{}
 	for _, tool := range res.Tools {
 		got[tool.Name] = tool
@@ -403,4 +403,69 @@ func TestToolErrors(t *testing.T) {
 	}
 	var s searchOut
 	ok(t, call(t, ro, "search", nil), &s) // reads still work
+}
+
+func TestAnnotateAndAssign(t *testing.T) {
+	e := newEnv(t)
+	cs := e.connect(e.write)
+	var made entryOut
+	ok(t, call(t, cs, "remember", map[string]any{"type": "task", "title": "Book the vet",
+		"assignees": []string{"me", "agent:me"}}), &made)
+	if len(made.Assignees) != 2 || made.Assignees[0].Kind != "person" || made.Assignees[1].Name != "claude-laptop" ||
+		made.Assignees[1].Owner != "Ana" || !strings.HasPrefix(made.Assignees[1].Ref, "agent:") {
+		t.Fatalf("assignees = %+v", made.Assignees)
+	}
+
+	var n1, n2 annotationOut
+	ok(t, call(t, cs, "annotate", map[string]any{"entry_id": made.ID, "text": "Called, no answer"}), &n1)
+	ok(t, call(t, cs, "annotate", map[string]any{"entry_id": made.ID, "text": "Booked for Friday"}), &n2)
+	if n1.TokenName != "claude-laptop" || n1.Author != "Ana" || n2.Text != "Booked for Friday" {
+		t.Fatalf("notes = %+v %+v", n1, n2)
+	}
+
+	res := call(t, cs, "get_entry", map[string]any{"id": made.ID})
+	var got entryOut
+	ok(t, res, &got)
+	if got.AnnotationCount != 2 || len(got.Annotations) != 2 || got.Annotations[0].ID != n1.ID {
+		t.Fatalf("get_entry = %+v", got)
+	}
+	if tx := text(res); !strings.Contains(tx, "Booked for Friday") || !strings.Contains(tx, "assigned to: Ana, claude-laptop (agent of Ana)") {
+		t.Errorf("text = %s", tx)
+	}
+
+	var found searchOut
+	ok(t, call(t, cs, "search", map[string]any{"assignee": "agent:me"}), &found)
+	if found.Total != 1 || found.Entries[0].AnnotationCount != 2 || len(found.Entries[0].Annotations) != 0 {
+		t.Fatalf("search = %+v", found)
+	}
+	ok(t, call(t, cs, "search", map[string]any{"assignee": "nobody"}), &found)
+	if found.Total != 0 {
+		t.Fatalf("nobody = %+v", found)
+	}
+
+	var upd entryOut
+	ok(t, call(t, cs, "update_entry", map[string]any{"id": made.ID, "assignees": []string{}}), &upd)
+	if len(upd.Assignees) != 0 {
+		t.Fatalf("cleared = %+v", upd.Assignees)
+	}
+	if r := call(t, cs, "update_entry", map[string]any{"id": made.ID, "assignees": []string{"agent:nobody-here"}}); !r.IsError ||
+		!strings.Contains(text(r), "claude-laptop (Ana)") {
+		t.Errorf("unknown agent: %s", text(r))
+	}
+
+	var cols collectionsOut
+	ok(t, call(t, cs, "list_collections", nil), &cols)
+	if len(cols.Collections[0].Agents) != 2 {
+		t.Errorf("agents = %+v", cols.Collections[0].Agents)
+	}
+
+	var del deletedOut
+	ok(t, call(t, cs, "delete_annotation", map[string]any{"id": n1.ID}), &del)
+	if r := call(t, e.connect(e.read), "annotate", map[string]any{"entry_id": made.ID, "text": "x"}); !r.IsError {
+		t.Error("read token annotated")
+	}
+	ok(t, call(t, cs, "get_entry", map[string]any{"id": made.ID}), &got)
+	if got.AnnotationCount != 1 {
+		t.Errorf("after delete = %d", got.AnnotationCount)
+	}
 }

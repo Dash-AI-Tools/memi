@@ -70,7 +70,7 @@ func intParam(q url.Values, name string) (int, error) {
 // filterFromQuery maps GET /entries query parameters to the shared filter.
 func filterFromQuery(q url.Values) (core.Filter, error) {
 	f := core.Filter{
-		Collection: q.Get("collection"), Query: q.Get("q"), Types: q["type"], Tags: q["tag"], Author: q.Get("author"),
+		Collection: q.Get("collection"), Query: q.Get("q"), Types: q["type"], Tags: q["tag"], Author: q.Get("author"), Assignee: q.Get("assignee"),
 		Range: q.Get("range"), From: q.Get("from"), To: q.Get("to"), Sort: q.Get("sort"),
 	}
 	var err error
@@ -121,9 +121,10 @@ func (a *api) createEntry(w http.ResponseWriter, r *http.Request, actor core.Act
 }
 
 // entryWithAttachments is the single-entry representation.
-type entryWithAttachments struct {
+type entryDetail struct {
 	core.Entry
 	Attachments []core.Attachment `json:"attachments"`
+	Annotations []core.Annotation `json:"annotations"`
 }
 
 func (a *api) getEntry(w http.ResponseWriter, r *http.Request, actor core.Actor) {
@@ -137,7 +138,38 @@ func (a *api) getEntry(w http.ResponseWriter, r *http.Request, actor core.Actor)
 		a.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, entryWithAttachments{Entry: *e, Attachments: atts})
+	notes, err := a.svc.ListAnnotations(r.Context(), actor, e.ID)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, entryDetail{Entry: *e, Attachments: atts, Annotations: notes})
+}
+
+type annotationBody struct {
+	Text string `json:"text"`
+}
+
+func (a *api) addAnnotation(w http.ResponseWriter, r *http.Request, actor core.Actor) {
+	var body annotationBody
+	if err := decodeJSON(w, r, &body); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	n, err := a.svc.AddAnnotation(r.Context(), actor, r.PathValue("id"), body.Text)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, n)
+}
+
+func (a *api) deleteAnnotation(w http.ResponseWriter, r *http.Request, actor core.Actor) {
+	if err := a.svc.DeleteAnnotation(r.Context(), actor, r.PathValue("id")); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a *api) updateEntry(w http.ResponseWriter, r *http.Request, actor core.Actor) {

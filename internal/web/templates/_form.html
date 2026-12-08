@@ -10,7 +10,7 @@ optionally "Type", "Auto", "Required", "Hint", "Min", "Max", "Placeholder",
 
 {{define "field"}}<div class="field{{if .F.Err .Name}} has-error{{end}}">
   <label for="f-{{.Name}}">{{.Label}}{{if .Optional}} <span class="muted small">(optional)</span>{{end}}</label>
-  <input class="input" id="f-{{.Name}}" name="{{.Name}}" type="{{if .Type}}{{.Type}}{{else}}text{{end}}"{{if ne .Type "password"}} value="{{.F.Val .Name}}"{{end}}{{if .Auto}} autocomplete="{{.Auto}}"{{end}}{{if .Required}} required{{end}}{{if .Min}} minlength="{{.Min}}"{{end}}{{if .Max}} maxlength="{{.Max}}"{{end}}{{if .Placeholder}} placeholder="{{.Placeholder}}"{{end}}{{if .Autofocus}} autofocus{{end}}{{template "fielddesc" .}}>
+  <input class="input{{if .Short}} input-short{{end}}" id="f-{{.Name}}" name="{{.Name}}" type="{{if .Type}}{{.Type}}{{else}}text{{end}}"{{if ne .Type "password"}} value="{{.F.Val .Name}}"{{end}}{{if .Auto}} autocomplete="{{.Auto}}"{{end}}{{if .Required}} required{{end}}{{if .Min}} minlength="{{.Min}}"{{end}}{{if .Max}} maxlength="{{.Max}}"{{end}}{{if .Placeholder}} placeholder="{{.Placeholder}}"{{end}}{{if .Autofocus}} autofocus{{end}}{{template "fielddesc" .}}>
   {{template "fieldnote" .}}
 </div>{{end}}
 

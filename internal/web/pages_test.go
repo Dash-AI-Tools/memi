@@ -155,7 +155,7 @@ func TestEntryDetailFormattingAndViewer(t *testing.T) {
 		Data: map[string]any{"amount": 1234.5, "paid_by": "me", "spent_on": "2026-03-05"}}); err != nil {
 		t.Fatal(err)
 	}
-	tk, err := e.open.CreateEntry(ctx, actor, cid, core.CreateEntryInput{Type: "task", Title: "Plan", Data: map[string]any{"done": true, "assignee": "me"}})
+	tk, err := e.open.CreateEntry(ctx, actor, cid, core.CreateEntryInput{Type: "task", Title: "Plan", Data: map[string]any{"done": true}, Assignees: []string{"me"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -334,7 +334,8 @@ func TestTypePagesAddFieldShowsInEntryForm(t *testing.T) {
 		core.CreateEntryInput{Type: "note", Title: "x"}); err != nil {
 		t.Fatal(err)
 	}
-	wantBody(t, b.get(base+"/types"), "In use by 1")
+	wantBody(t, b.get(base+"/types"), "used by 1 entry")
+	wantBody(t, b.get(base+"/types/note/edit"), "1 entry uses this type")
 	wantBody(t, b.follow(b.post(base+"/types/note/delete", url.Values{})), "used by 1")
 }
 
@@ -399,7 +400,7 @@ func TestDashboardsOverviewAndAuthorFilter(t *testing.T) {
 	wantStatus(t, cr, 303)
 	dv := ana.follow(cr)
 	wantStatus(t, dv, 200)
-	wantBody(t, dv, "Totals", "All spending", "€15.00", "sum of Amount over 2 entries", "Dashboard saved")
+	wantBody(t, dv, "Totals", "All spending", "€15.00", "Total of 2 expenses", "Dashboard saved")
 	nid := regexp.MustCompile(`/dashboards/([0-9a-f-]{36})`).FindStringSubmatch(cr.Header.Get("Location"))[1]
 
 	// Edit form is prefilled.
@@ -429,4 +430,89 @@ func TestDashboardsOverviewAndAuthorFilter(t *testing.T) {
 	wantStatus(t, ana.get("/app/c/"+slug+"/dashboards/"+nid), 404)
 	// Missing name.
 	wantStatus(t, ana.post("/app/c/"+slug+"/dashboards/new", url.Values{"name": {""}}), 422)
+}
+
+func TestEntryNotesAndAssignees(t *testing.T) {
+	e := newEnv(t, true)
+	ana, luis := e.browser(), e.browser()
+	ana.signup("Ana", "ana@example.com")
+	luis.signup("Luis", "luis@example.com")
+	slug := e.shared(ana, "Casa", "editor", luis)
+	base := "/app/c/" + slug
+	ctx := context.Background()
+	anaA, luisA := e.coreActor("ana@example.com"), e.coreActor("luis@example.com")
+	tok, _, err := e.open.CreateToken(ctx, luisA, core.CreateTokenInput{Name: "Claude on laptop", Scope: core.ScopeWrite})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, luisU := e.actor("luis@example.com")
+
+	// The form lists members and agents; an entry can go to both.
+	form := ana.get(base + "/entries/new?type=task")
+	wantBody(t, form, "Assigned to", `value="`+luisU.ID+`"`, `value="agent:`+tok.ID+`"`, "Luis's agent")
+	made := ana.post(base+"/entries/new?type=task", url.Values{"type": {"task"}, "title": {"Fix the sink"},
+		"assignees": {luisU.ID, "agent:" + tok.ID}})
+	wantStatus(t, made, 303)
+	id := regexp.MustCompile(`/entries/([0-9a-f-]{36})`).FindStringSubmatch(made.Header.Get("Location"))[1]
+	detail := ana.follow(made)
+	wantBody(t, detail, "Assigned to", "Luis", "Claude on laptop", "No notes yet", "Add note")
+
+	// An agent annotates twice; people add a note on the page.
+	agent, err := e.open.AuthenticateToken(ctx, mustSecret(t, e, luisA))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.open.AddAnnotation(ctx, agent, id, "Bought the washer"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.open.AddAnnotation(ctx, agent, id, "Fixed, no more leak"); err != nil {
+		t.Fatal(err)
+	}
+	empty := ana.post(base+"/entries/"+id+"/notes", url.Values{"text": {"  "}})
+	wantStatus(t, empty, 422)
+	wantBody(t, empty, "Write the note", `aria-invalid="true"`)
+	added := ana.post(base+"/entries/"+id+"/notes", url.Values{"text": {"Thanks <3"}})
+	wantStatus(t, added, 303)
+	page := ana.follow(added)
+	wantBody(t, page, "Note added", "Notes <span class=\"muted small\">(3)</span>", "Bought the washer", "Luis via agent", "Thanks <3", "Ana via web")
+
+	// Ana owns the collection: she may delete Luis's notes; Luis sees Delete only on his own.
+	notes, err := e.open.ListAnnotations(ctx, anaA, id)
+	if err != nil || len(notes) != 3 {
+		t.Fatalf("notes %v %v", notes, err)
+	}
+	luisPage := luis.get(base + "/entries/" + id)
+	if n := strings.Count(luisPage.Body, "note-del"); n != 2 {
+		t.Errorf("Luis sees %d delete buttons, want 2", n)
+	}
+	wantStatus(t, luis.post(base+"/entries/"+id+"/notes/"+notes[2].ID+"/delete", url.Values{}), 403)
+	gone := ana.post(base+"/entries/"+id+"/notes/"+notes[0].ID+"/delete", url.Values{})
+	wantStatus(t, gone, 303)
+	wantNoBody(t, ana.follow(gone), "Bought the washer")
+
+	// Feed row and filter.
+	feed := ana.get(base)
+	wantBody(t, feed, "assigned to <span class=\"entry-for\">Luis, Claude on laptop</span>", "2 notes", "Assigned to")
+	wantBody(t, ana.get(base+"?assignee=agent:"+tok.ID), "Fix the sink")
+	wantBody(t, ana.get(base+"?assignee=nobody"), "No entries match")
+	wantBody(t, ana.get(base+"?assignee=me"), "No entries match")
+
+	// Editing keeps the checked state and can clear the set.
+	edit := ana.get(base + "/entries/" + id + "/edit")
+	if !regexp.MustCompile(`value="agent:` + tok.ID + `" checked`).MatchString(edit.Body) {
+		t.Errorf("agent not checked on edit")
+	}
+	cleared := ana.post(base+"/entries/"+id+"/edit", url.Values{"title": {"Fix the sink"}})
+	wantStatus(t, cleared, 303)
+	wantNoBody(t, ana.follow(cleared), "Claude on laptop")
+}
+
+// mustSecret creates a throwaway write token for a and returns its secret.
+func mustSecret(t *testing.T, e *env, a core.Actor) string {
+	t.Helper()
+	_, s, err := e.open.CreateToken(context.Background(), a, core.CreateTokenInput{Name: "agent", Scope: core.ScopeWrite})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
 }

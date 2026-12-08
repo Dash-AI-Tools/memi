@@ -64,7 +64,7 @@ func TestSeededTypesAndDashboard(t *testing.T) {
 		{"note", "Note", "", []FieldDef{}},
 		{"event", "Event", "starts_at", []FieldDef{f("starts_at", "Starts", KindDateTime, true), f("ends_at", "Ends", KindDateTime, false), f("location", "Location", KindText, false)}},
 		{"reminder", "Reminder", "remind_at", []FieldDef{f("remind_at", "Remind at", KindDateTime, true), f("done", "Done", KindBoolean, false)}},
-		{"task", "Task", "due", []FieldDef{f("due", "Due", KindDate, false), f("done", "Done", KindBoolean, false), f("assignee", "Assignee", KindPerson, false)}},
+		{"task", "Task", "due", []FieldDef{f("due", "Due", KindDate, false), f("done", "Done", KindBoolean, false)}},
 		{"goal", "Goal", "target_date", []FieldDef{f("target_date", "Target date", KindDate, false), f("progress", "Progress", KindNumber, false), f("status", "Status", KindSelect, false, "active", "achieved", "dropped")}},
 		{"expense", "Expense", "spent_on", []FieldDef{f("amount", "Amount", KindMoney, true),
 			f("category", "Category", KindSelect, false, "groceries", "housing", "utilities", "transport", "health", "dining", "entertainment", "shopping", "travel", "other"),

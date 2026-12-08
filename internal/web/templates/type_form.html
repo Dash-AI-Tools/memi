@@ -1,5 +1,5 @@
 {{define "content"}}
-<div class="container page">
+<div class="container container-form page">
   <div class="page-head"><div><h1>{{if .Type}}Edit {{.Type.Name}}{{else}}New entry type{{end}}</h1>
     <p class="muted">Define the fields an entry of this type carries.</p></div></div>
   <form class="card" method="post" action="{{if .Type}}{{collURL .Collection "types" .Type.Key "edit"}}{{else}}{{collURL .Collection "types" "new"}}{{end}}" novalidate>
@@ -38,5 +38,11 @@
       <a class="btn btn-ghost" href="{{collURL .Collection "types"}}">Cancel</a>
     </div>
   </form>
+  {{with .Type}}<section class="card" aria-labelledby="h-del">
+    <h2 id="h-del">Delete this type</h2>
+    {{if .EntryCount}}<p class="muted">{{.EntryCount}} entr{{if eq .EntryCount 1}}y uses{{else}}ies use{{end}} this type, so it cannot be deleted. Move or delete those entries first.</p>
+    {{else}}<p class="muted">No entries use this type. Deleting it removes it for everyone in the collection.</p>
+    <form method="post" action="{{collURL $.Collection "types" .Key "delete"}}" data-confirm="Delete the type {{.Name}}?"><button class="btn btn-danger" type="submit">Delete type</button></form>{{end}}
+  </section>{{end}}
 </div>
 {{end}}

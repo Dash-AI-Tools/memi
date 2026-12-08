@@ -1,0 +1,165 @@
+{{define "content"}}
+{{$s := .Stage}}{{$p := .Progress}}
+<div class="container page start">
+  <div class="page-head">
+    <div>
+      <h1>{{if eq $s "done"}}Your agent remembers.{{else}}Connect your first agent{{end}}</h1>
+      <p class="muted">{{if eq $s "done"}}Everything it saves from now on shows up here, signed with your name and the agent it came through.{{else}}Three steps, about two minutes. Then anything you tell your agent can land in Memi.{{end}}</p>
+    </div>
+    <a class="btn" href="/app">{{if eq $s "done"}}Go to my feed{{else}}Skip for now{{end}}</a>
+  </div>
+
+  <ol class="start-steps" id="progress" data-stage="{{$s}}"{{if or .New (eq $s "token") (eq $s "connected")}} data-poll="/app/start/status"{{end}} aria-label="Setup progress">
+    {{$one := "now"}}{{if ne $s "none"}}{{$one = "done"}}{{end}}
+    {{$two := "later"}}{{if eq $s "token"}}{{$two = "now"}}{{else if or (eq $s "connected") (eq $s "done")}}{{$two = "done"}}{{end}}
+    {{$three := "later"}}{{if eq $s "connected"}}{{$three = "now"}}{{else if eq $s "done"}}{{$three = "done"}}{{end}}
+    <li class="step step-{{$one}} hue-pink"{{if eq $one "now"}} aria-current="step"{{end}}>
+      <span class="step-n" aria-hidden="true">{{if eq $one "done"}}<svg class="step-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>{{else}}1{{end}}</span>
+      <span class="step-t">Create a token</span>
+      <span class="step-s">{{if eq $one "done"}}Done{{else}}Start here{{end}}</span>
+    </li>
+    <li class="step step-{{$two}} hue-pink"{{if eq $two "now"}} aria-current="step"{{end}}>
+      <span class="step-n" aria-hidden="true">{{if eq $two "done"}}<svg class="step-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>{{else}}2{{end}}</span>
+      <span class="step-t">Connect your agent</span>
+      <span class="step-s">{{if eq $two "done"}}Connected{{else if eq $two "now"}}Waiting for its first call{{else}}Next{{end}}</span>
+    </li>
+    <li class="step step-{{$three}} hue-lavender"{{if eq $three "now"}} aria-current="step"{{end}}>
+      <span class="step-n" aria-hidden="true">{{if eq $three "done"}}<svg class="step-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>{{else}}3{{end}}</span>
+      <span class="step-t">Say it once</span>
+      <span class="step-s">{{if eq $three "done"}}First memory saved{{else if eq $three "now"}}Waiting for a memory{{else}}Last{{end}}</span>
+    </li>
+  </ol>
+
+  {{if .New}}
+  {{/* Step 2, right after creating the token: real commands with the secret in them. */}}
+  <section class="card start-panel" aria-labelledby="h-connect">
+    <h2 id="h-connect">Connect {{.ClientLabel}}</h2>
+    <p class="notice notice-info"><strong>Copy it now.</strong> The token is in the commands below and this is the only time Memi shows it. If you lose it, create another.</p>
+    {{template "connect" (dict "S" .New "Client" .Client "Clients" .Clients)}}
+    {{template "waiting" "Waiting for your agent to connect. This page moves on by itself."}}
+  </section>
+
+  {{else if eq $s "none"}}
+  {{template "tokenform" .}}
+
+  {{else if eq $s "token"}}
+  <section class="card start-panel" aria-labelledby="h-connect">
+    <h2 id="h-connect">Connect your agent</h2>
+    <p class="muted">Use the token you created. Paste it where the setup says <code>memi_YOUR_TOKEN</code>.</p>
+    {{template "connect" (dict "S" .Placeholder "Client" .Client "Clients" .Clients)}}
+    {{template "waiting" "Waiting for your agent to connect. This page moves on by itself."}}
+    <details class="start-more">
+      <summary>Lost the token? Create a new one</summary>
+      {{template "tokenfields" .}}
+    </details>
+  </section>
+
+  {{else if eq $s "connected"}}
+  <section class="card start-panel hue-lavender" aria-labelledby="h-say">
+    <h2 id="h-say">Now say it once</h2>
+    <p>Your agent is connected. Tell it something worth keeping and it saves it with Memi&rsquo;s <code>remember</code> tool. Try one of these:</p>
+    <ul class="prompts">
+      <li>{{template "copybox" (dict "ID" "p-1" "Text" "Remember that I spent 45,000 on groceries today.")}}</li>
+      <li>{{template "copybox" (dict "ID" "p-2" "Text" "Remind me to renew the car insurance on the 20th.")}}</li>
+      <li>{{template "copybox" (dict "ID" "p-3" "Text" "Remember that Luis owes me 20,000 for lunch.")}}</li>
+    </ul>
+    <p class="muted small">If it answers without saving, ask directly: &ldquo;Use the memi remember tool for this.&rdquo;</p>
+    {{template "waiting" "Waiting for the first memory. It appears here as soon as your agent saves it."}}
+  </section>
+
+  {{else}}
+  <div class="bento start-done">
+    <section class="w hue-pink span-4 start-win" aria-labelledby="h-win">
+      <div class="w-k">First memory</div>
+      <h2 id="h-win">&ldquo;{{with $p.FirstMemory.Title}}{{.}}{{else}}{{$p.FirstMemory.TypeName}}{{end}}&rdquo;</h2>
+      <p class="w-by">Saved by {{.User.Name}} via {{$p.FirstMemory.Via}}</p>
+      <div class="cluster w-foot">
+        <a class="btn btn-ink" href="{{.MemoryHref}}">Open it</a>
+        <a class="btn btn-line" href="/app/c/{{$p.FirstMemory.CollectionSlug}}">See the feed</a>
+      </div>
+    </section>
+    <section class="w hue-lavender span-2" aria-labelledby="h-ask">
+      <h3 id="h-ask">Ask it back</h3>
+      <p>Any connected agent can read what the others saved:</p>
+      <p class="quote">&ldquo;What did we spend on groceries this month?&rdquo;</p>
+    </section>
+    <section class="w span-3" aria-labelledby="h-house">
+      <h3 id="h-house">Bring your household in</h3>
+      <p class="w-p">Make a shared collection and invite the people you live with. Their agents write to the same memory.</p>
+      <div class="w-foot"><a class="btn btn-primary" href="/app/collections/new">New shared collection</a></div>
+    </section>
+    <section class="w span-3" aria-labelledby="h-more">
+      <h3 id="h-more">Connect another agent</h3>
+      <p class="w-p">One token per agent, so every entry says where it came from.</p>
+      <details class="start-more">
+        <summary>Create a token</summary>
+        {{template "tokenfields" .}}
+      </details>
+    </section>
+  </div>
+  {{end}}
+</div>
+{{end}}
+
+{{define "tokenform"}}
+<section class="card start-panel" aria-labelledby="h-token">
+  <h2 id="h-token">Which agent are you connecting?</h2>
+  <p class="muted">Memi gives it a token of its own. Everything it saves is signed with your name and the agent&rsquo;s.</p>
+  {{template "tokenfields" .}}
+</section>
+{{end}}
+
+{{define "tokenfields"}}
+<form method="post" action="/app/start" novalidate>
+  {{template "formmsg" .Form}}
+  <fieldset class="client-pick{{if .Form.Err "client"}} has-error{{end}}">
+    <legend class="sr-only">Agent</legend>
+    {{$cur := .Client}}{{range .Clients}}
+    <label class="client-opt"><input type="radio" name="client" value="{{.Key}}"{{if eq .Key $cur}} checked{{end}}><span>{{.Label}}</span></label>
+    {{end}}
+    {{if .Form.Err "client"}}<div class="field-error">{{upperFirst (.Form.Err "client")}}</div>{{end}}
+  </fieldset>
+  <div class="field-row">
+    {{template "field" (dict "F" .Form "Name" "name" "Label" "Token name" "Optional" true "Max" 100 "Placeholder" "Claude on my laptop" "Hint" "Shown on what it saves. Defaults to the agent's name.")}}
+    {{if .HasShared}}{{template "select" (dict "F" .Form "Name" "default_collection" "Label" "Saves to" "Options" .CollectionOptions "Hint" "Where memories go when the agent does not name a collection.")}}{{end}}
+  </div>
+  <div class="form-actions"><button class="btn btn-primary" type="submit">Create token and show setup</button></div>
+</form>
+{{end}}
+
+{{define "connect"}}
+{{$s := .S}}{{$cur := .Client}}
+<div class="clients">
+  {{range .Clients}}
+  <details class="client"{{if eq .Key $cur}} open{{end}}>
+    <summary>{{.Label}}</summary>
+    <div class="client-body">
+    {{if eq .Key "claude-code"}}
+      <ol class="howto">
+        <li>Run this in a terminal:{{template "copybox" (dict "ID" "c-cc" "Text" $s.ClaudeCode)}}</li>
+        <li>Start Claude Code, or run <code>/mcp</code> in an open session, and check that <strong>memi</strong> is listed.</li>
+      </ol>
+    {{else if eq .Key "cursor"}}
+      <ol class="howto">
+        <li>Open <code>~/.cursor/mcp.json</code> (create it if it is missing) and add the memi server. If the file already lists servers, add only the <code>memi</code> block inside <code>mcpServers</code>.{{template "copybox" (dict "ID" "c-cursor" "Text" $s.CursorJSON)}}</li>
+        <li>Check that <strong>memi</strong> appears among Cursor&rsquo;s MCP servers.</li>
+      </ol>
+    {{else if eq .Key "other"}}
+      <p>Add a remote (HTTP) MCP server with these settings:</p>
+      <dl class="kv">
+        <dt>URL</dt><dd><code>{{$s.URL}}</code></dd>
+        <dt>Header</dt><dd><code>Authorization: Bearer {{$s.Secret}}</code></dd>
+      </dl>
+      <p>Clients that take a JSON config can use this:</p>
+      {{template "copybox" (dict "ID" "c-json" "Text" $s.MCPJSON)}}
+    {{else}}
+      <p>Scripts and phone shortcuts use the REST API with the same token. This saves a test note, which also completes the last step:</p>
+      {{template "copybox" (dict "ID" "c-curl" "Text" $s.Curl)}}
+    {{end}}
+    </div>
+  </details>
+  {{end}}
+</div>
+{{end}}
+
+{{define "waiting"}}<p class="waiting" role="status"><span class="pulse" aria-hidden="true"></span>{{.}} <a class="nojs-only" href="/app/start">Check again</a></p>{{end}}

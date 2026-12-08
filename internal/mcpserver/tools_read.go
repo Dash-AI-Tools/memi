@@ -114,7 +114,7 @@ func registerReadTools(s *mcp.Server, svc *core.Service) {
 		})
 
 	addTool(s, "list_collections", "List collections",
-		"Lists the collections you belong to with your role, member names, timezone and currency.",
+		"Lists the collections you belong to with your role, member names, agents (members' API tokens, which entries can be assigned to), timezone and currency.",
 		true, func(ctx context.Context, a core.Actor, _ emptyIn) (collectionsOut, string, error) {
 			cols, err := svc.ListCollections(ctx, a)
 			if err != nil {
@@ -133,11 +133,23 @@ func registerReadTools(s *mcp.Server, svc *core.Service) {
 					co.Members = append(co.Members, memberOut{Name: m.Name, Role: string(m.Role)})
 					names[j] = m.Name + " (" + string(m.Role) + ")"
 				}
+				agents, err := svc.ListAgents(ctx, a, c.ID)
+				if err != nil {
+					return collectionsOut{}, "", err
+				}
+				agentNames := make([]string, len(agents))
+				for j, ag := range agents {
+					co.Agents = append(co.Agents, agentOut{Name: ag.Name, Owner: ag.OwnerName, Ref: "agent:" + ag.ID})
+					agentNames[j] = ag.Name + " (" + ag.OwnerName + ")"
+				}
 				out.Collections[i] = co
 				if i > 0 {
 					b.WriteString("\n")
 				}
 				fmt.Fprintf(&b, "%s \"%s\" - your role: %s; currency %s; timezone %s; members: %s", c.Slug, c.Name, c.Role, c.Currency, c.Timezone, strings.Join(names, ", "))
+				if len(agents) > 0 {
+					fmt.Fprintf(&b, "; agents: %s", strings.Join(agentNames, ", "))
+				}
 			}
 			return out, b.String(), nil
 		})
@@ -182,7 +194,7 @@ func registerReadTools(s *mcp.Server, svc *core.Service) {
 		})
 
 	addTool(s, "get_entry", "Get an entry",
-		"Returns one entry with its full body, data, tags, attribution and attachment metadata including download URLs (fetch them with the same Authorization: Bearer header).",
+		"Returns one entry with its full body, data, tags, attribution, assignees, notes (annotations, oldest first) and attachment metadata including download URLs (fetch them with the same Authorization: Bearer header).",
 		true, func(ctx context.Context, a core.Actor, in idIn) (entryOut, string, error) {
 			e, err := svc.GetEntry(ctx, a, in.ID)
 			if err != nil {
@@ -195,6 +207,13 @@ func registerReadTools(s *mcp.Server, svc *core.Service) {
 			}
 			for _, at := range atts {
 				out.Attachments = append(out.Attachments, attachmentView(at))
+			}
+			notes, err := svc.ListAnnotations(ctx, a, e.ID)
+			if err != nil {
+				return entryOut{}, "", err
+			}
+			for _, n := range notes {
+				out.Annotations = append(out.Annotations, annotationView(n))
 			}
 			return out, entryDetail(out), nil
 		})

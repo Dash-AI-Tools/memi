@@ -10,6 +10,7 @@ type Filter struct {
 	Types      []string `json:"types,omitempty"`
 	Tags       []string `json:"tags,omitempty"`
 	Author     string   `json:"author,omitempty"`
+	Assignee   string   `json:"assignee,omitempty"`
 	Range      string   `json:"range,omitempty"`
 	From       string   `json:"from,omitempty"`
 	To         string   `json:"to,omitempty"`

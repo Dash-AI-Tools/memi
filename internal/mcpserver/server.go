@@ -38,6 +38,10 @@ When saving with remember:
 - Dates are YYYY-MM-DD or RFC 3339 datetimes. The date parameter sets the type's date field.
 - Search before creating, to avoid duplicates; update_entry an existing entry instead of adding a near-copy.
 
+Working on an existing entry:
+- To record progress, a decision or a follow-up, use annotate: it appends a note attributed to you and keeps the entry and earlier notes intact. get_entry shows every note.
+- Entries can be assigned to people and agents with assignees (on remember or update_entry): "me", a member name or email, or "agent:<token name>" ("agent:me" is you). list_collections shows each collection's members and agents. Search with assignee "agent:me" to find work assigned to you.
+
 To answer questions, use search for finding entries and aggregate for totals, counts and breakdowns (for example spending per category this month); dashboards (list_dashboards, get_dashboard) hold curated overviews. Omit the collection parameter to use the default collection.
 
 Tool errors explain what to fix (valid type keys, valid options, missing fields): read the message and retry with corrected arguments.`
