@@ -1,0 +1,551 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-07T20:04:55.810491+00:00",
+  "title": "Design System: Memi",
+  "extensions": {
+    "colorMeta": {
+      "memi-pink": {
+        "role": "primary",
+        "displayName": "Memi Pink",
+        "canonical": "#ff4f9a",
+        "tonalRamp": [
+          "#3f0e23",
+          "#6e1139",
+          "#a81051",
+          "#e70967",
+          "#fc2c85",
+          "#f570a9",
+          "#f4aecc",
+          "#faeaf1"
+        ]
+      },
+      "memi-pink-deep": {
+        "role": "primary",
+        "displayName": "Pink Deep",
+        "canonical": "#ff2d86",
+        "tonalRamp": [
+          "#3f0e23",
+          "#6e1139",
+          "#a81050",
+          "#e70967",
+          "#fc2c84",
+          "#f570a8",
+          "#f4aecc",
+          "#faeaf1"
+        ]
+      },
+      "money-lime": {
+        "role": "secondary",
+        "displayName": "Money Lime",
+        "canonical": "#c7f24a",
+        "tonalRamp": [
+          "#313b11",
+          "#536817",
+          "#7c9e1a",
+          "#a7d818",
+          "#c0ee3a",
+          "#ceec79",
+          "#e0efb3",
+          "#f6f9eb"
+        ]
+      },
+      "time-blue": {
+        "role": "secondary",
+        "displayName": "Time Blue",
+        "canonical": "#3d5afe",
+        "tonalRamp": [
+          "#0e153e",
+          "#12206e",
+          "#1027a7",
+          "#0a2be6",
+          "#2d4cfb",
+          "#7185f4",
+          "#afb9f3",
+          "#eaedfa"
+        ]
+      },
+      "debt-orange": {
+        "role": "secondary",
+        "displayName": "Debt Orange",
+        "canonical": "#ff8a1f",
+        "tonalRamp": [
+          "#3f250e",
+          "#6e3e11",
+          "#a85810",
+          "#e77309",
+          "#fc8f2c",
+          "#f5b070",
+          "#f4d0ae",
+          "#faf2ea"
+        ]
+      },
+      "memory-lavender": {
+        "role": "secondary",
+        "displayName": "Memory Lavender",
+        "canonical": "#e2d8ff",
+        "tonalRamp": [
+          "#1a0e3f",
+          "#29116e",
+          "#3710a8",
+          "#4209e7",
+          "#612cfc",
+          "#9270f5",
+          "#c0aef4",
+          "#eeeafa"
+        ]
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Ground",
+        "canonical": "#111111",
+        "tonalRamp": [
+          "#262626",
+          "#404040",
+          "#5c5c5c",
+          "#787878",
+          "#949494",
+          "#b2b2b2",
+          "#d1d1d1",
+          "#f2f2f2"
+        ]
+      },
+      "tile": {
+        "role": "neutral",
+        "displayName": "Graphite Tile",
+        "canonical": "#1d1d1f",
+        "tonalRamp": [
+          "#252527",
+          "#3e3e41",
+          "#59595e",
+          "#74747c",
+          "#909097",
+          "#b0b0b5",
+          "#d0d0d2",
+          "#f2f2f3"
+        ]
+      },
+      "tile-raised": {
+        "role": "neutral",
+        "displayName": "Raised Graphite",
+        "canonical": "#2a2a2d",
+        "tonalRamp": [
+          "#252527",
+          "#3e3e41",
+          "#59595e",
+          "#74747c",
+          "#909097",
+          "#b0b0b5",
+          "#d0d0d2",
+          "#f2f2f3"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Line",
+        "canonical": "#333337",
+        "tonalRamp": [
+          "#252527",
+          "#3e3e42",
+          "#59595f",
+          "#74747c",
+          "#909098",
+          "#b0b0b5",
+          "#d0d0d2",
+          "#f2f2f3"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#f5f5f2",
+        "tonalRamp": [
+          "#292923",
+          "#46463a",
+          "#666652",
+          "#868669",
+          "#a1a186",
+          "#bbbbaa",
+          "#d6d6cd",
+          "#f3f3f1"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "canonical": "#a6a6ad",
+        "tonalRamp": [
+          "#252527",
+          "#3e3e42",
+          "#59595f",
+          "#73737c",
+          "#909098",
+          "#b0b0b5",
+          "#d0d0d3",
+          "#f2f2f3"
+        ]
+      },
+      "on-hue": {
+        "role": "neutral",
+        "displayName": "On Hue",
+        "canonical": "#111111",
+        "tonalRamp": [
+          "#262626",
+          "#404040",
+          "#5c5c5c",
+          "#787878",
+          "#949494",
+          "#b2b2b2",
+          "#d1d1d1",
+          "#f2f2f2"
+        ]
+      },
+      "danger": {
+        "role": "neutral",
+        "displayName": "Danger",
+        "canonical": "#ff6b5e",
+        "tonalRamp": [
+          "#3f120e",
+          "#6e1911",
+          "#a81c10",
+          "#e71b09",
+          "#fc3d2c",
+          "#f57b70",
+          "#f4b4ae",
+          "#faebea"
+        ]
+      },
+      "ground-light": {
+        "role": "neutral",
+        "displayName": "Ground (light)",
+        "canonical": "#e9e9ec",
+        "tonalRamp": [
+          "#242428",
+          "#3c3c43",
+          "#565661",
+          "#707080",
+          "#8c8c9c",
+          "#aeaeb7",
+          "#cfcfd4",
+          "#f2f2f3"
+        ]
+      },
+      "tile-light": {
+        "role": "neutral",
+        "displayName": "Graphite Tile (light)",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#262626",
+          "#404040",
+          "#5c5c5c",
+          "#787878",
+          "#949494",
+          "#b2b2b2",
+          "#d1d1d1",
+          "#f2f2f2"
+        ]
+      },
+      "pink-text": {
+        "role": "secondary",
+        "displayName": "Pink as text",
+        "note": "Hue used as text on graphite; the -light token is its light-variant value."
+      },
+      "lime-text": {
+        "role": "secondary",
+        "displayName": "Lime as text",
+        "note": "Hue used as text on graphite; the -light token is its light-variant value."
+      },
+      "blue-text": {
+        "role": "secondary",
+        "displayName": "Blue as text",
+        "note": "Hue used as text on graphite; the -light token is its light-variant value."
+      },
+      "orange-text": {
+        "role": "secondary",
+        "displayName": "Orange as text",
+        "note": "Hue used as text on graphite; the -light token is its light-variant value."
+      },
+      "lavender-text": {
+        "role": "secondary",
+        "displayName": "Lavender as text",
+        "note": "Hue used as text on graphite; the -light token is its light-variant value."
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Landing hero headline only, max 11ch, word-spacing +0.06em."
+      },
+      "numeral": {
+        "displayName": "Numeral",
+        "purpose": "Big widget numbers, step numbers, error code. Unit suffix at half size, 700. Counts up once on the landing."
+      },
+      "metric": {
+        "displayName": "Metric",
+        "purpose": "Dashboard metric views and list/table view counts."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page h1 in the app; word-spacing +0.06em."
+      },
+      "section-headline": {
+        "displayName": "Section Headline",
+        "purpose": "Landing section heads and closing call; word-spacing +0.06 to +0.08em."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card h2."
+      },
+      "tile-title": {
+        "displayName": "Tile Title",
+        "purpose": "Tile h3 on landing bento and onboarding."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text; 15.5px under 480px; prose capped at 70ch."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels, widget names, step captions, bylines."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Snippets, tokens, code lines."
+      }
+    },
+    "shadows": [
+      {
+        "name": "pop",
+        "value": "0 10px 30px rgb(0 0 0 / 45%), 0 2px 6px rgb(0 0 0 / 35%)",
+        "purpose": "Dropdown menu panels only (dark)."
+      },
+      {
+        "name": "pop-light",
+        "value": "0 10px 30px rgb(20 20 30 / 16%), 0 2px 6px rgb(20 20 30 / 10%)",
+        "purpose": "Dropdown menu panels only (light variant)."
+      },
+      {
+        "name": "inset-ring",
+        "value": "inset 0 0 0 1.5px var(--line)",
+        "purpose": "Outline for flat cards and later steps; not elevation."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(.2,.8,.2,1)",
+        "purpose": "Button and menu colour changes (0.16s) and the menu pop-in."
+      },
+      {
+        "name": "press",
+        "value": "transform: scale(.97), 0.08s",
+        "purpose": "Button press."
+      },
+      {
+        "name": "pop-in",
+        "value": "from opacity 0, translateY(-4px) scale(.98); 0.16s",
+        "purpose": "Menu panel entry."
+      },
+      {
+        "name": "widget-refresh",
+        "value": "1100ms, 1 - 2^(-10t)",
+        "purpose": "Landing numerals marked data-count count up once to the value already in the HTML; skipped under reduced motion and webdriver."
+      },
+      {
+        "name": "pulse",
+        "value": "1.6s ease-in-out infinite, opacity .25 scale .7 at 50%",
+        "purpose": "Onboarding waiting dot."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "transition: none; animation: none",
+        "purpose": "All motion off under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "lg",
+        "value": "960px",
+        "purpose": "Mosaic and bento to 2 columns; hero full width."
+      },
+      {
+        "name": "md",
+        "value": "720px",
+        "purpose": "Dashboards, steps, field rows to 1 column; public nav hides."
+      },
+      {
+        "name": "sm",
+        "value": "560px",
+        "purpose": "Bento to 1 column; feed amounts drop below the title."
+      },
+      {
+        "name": "xs",
+        "value": "480px",
+        "purpose": "15.5px body, 14px container padding, 20px tile radius, full-width large buttons."
+      }
+    ],
+    "themes": {
+      "default": "dark",
+      "light": "prefers-color-scheme: light swaps neutrals, hue-as-text tones, danger, focus and pop; hue fills are unchanged."
+    },
+    "hueMap": {
+      "source": "internal/web/hue.go",
+      "expense": "lime",
+      "debt": "orange",
+      "event": "blue",
+      "reminder": "blue",
+      "task": "blue",
+      "goal": "pink",
+      "note": "lavender",
+      "custom": "none: custom types get a neutral graphite chip, since every hue carries a fixed meaning",
+      "view": "a dashboard view takes a hue only when all its filtered types share one"
+    },
+    "provenance": {
+      "source": "Derived from the shipped build: internal/web/static/app.css, app.js, logo.svg, templates/*.html, hue.go.",
+      "rasters": "None ship. The logo is SVG (four rounded squares in pink, lime, blue, orange). Rubik is self-hosted as woff2 (latin, latin-ext), variable 300-900, under the SIL Open Font License (static/fonts/OFL.txt).",
+      "reviewCaptures": ".impeccable/review/ holds reference screenshots only; they are not shipped."
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Memi Pink pill for the one primary action on a screen.",
+      "html": "<button class=\"ds-btn-primary\">Create your memory</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;min-height:2.75rem;padding:.5rem 1.15rem;border:0;border-radius:999px;background:var(--pink,#ff4f9a);color:var(--on-hue,#111);font:700 16px/1.15 'Rubik',system-ui,sans-serif;cursor:pointer;transition:background-color .16s cubic-bezier(.2,.8,.2,1),transform .08s}.ds-btn-primary:hover{background:var(--pink-deep,#ff2d86)}.ds-btn-primary:active{transform:scale(.97)}.ds-btn-primary:focus-visible{outline:3px solid var(--focus,#fff);outline-offset:2px}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Raised-graphite pill for every other action.",
+      "html": "<button class=\"ds-btn\">Edit</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;min-height:2.75rem;padding:.5rem 1.15rem;border:0;border-radius:999px;background:var(--tile-2,#2a2a2d);color:var(--ink,#f5f5f2);font:600 16px/1.15 'Rubik',system-ui,sans-serif;cursor:pointer;transition:background-color .16s cubic-bezier(.2,.8,.2,1),transform .08s}.ds-btn:hover{background:color-mix(in srgb,var(--tile-2,#2a2a2d) 80%,var(--ink,#f5f5f2))}.ds-btn:active{transform:scale(.97)}.ds-btn:focus-visible{outline:3px solid var(--focus,#fff);outline-offset:2px}"
+    },
+    {
+      "name": "Ink and Line Buttons on a Pink Slab",
+      "kind": "button",
+      "refersTo": "button-ink",
+      "description": "On a pink tile the primary action inverts to an ink pill; the secondary is a currentColor ring.",
+      "html": "<div class=\"ds-slab\"><button class=\"ds-btn-ink\">Create your memory</button> <button class=\"ds-btn-line\">Sign in</button></div>",
+      "css": ".ds-slab{background:#ff4f9a;color:#111;padding:1.35rem;border-radius:22px;display:flex;gap:.6rem;flex-wrap:wrap}.ds-btn-ink,.ds-btn-line{min-height:3.4rem;padding:.7rem 1.6rem;border:0;border-radius:999px;font:700 1.08rem/1.15 'Rubik',system-ui,sans-serif;cursor:pointer;transition:background-color .16s}.ds-btn-ink{background:#111;color:#fff}.ds-btn-ink:hover{background:#000}.ds-btn-line{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}.ds-btn-line:hover{background:color-mix(in srgb,currentColor 12%,transparent)}.ds-btn-ink:focus-visible,.ds-btn-line:focus-visible{outline:3px solid #111;outline-offset:2px}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Ground-coloured field with a 1.5px border; focus is a pink ring.",
+      "html": "<label class=\"ds-label\" for=\"ds-q\">Search</label><input class=\"ds-input\" id=\"ds-q\" placeholder=\"Words in title, notes or fields\">",
+      "css": ".ds-label{display:block;font:600 .92rem 'Rubik',system-ui,sans-serif;margin-bottom:.35rem;color:var(--ink,#f5f5f2)}.ds-input{width:100%;min-height:2.9rem;padding:.6rem .85rem;font:400 16px 'Rubik',system-ui,sans-serif;color:var(--ink,#f5f5f2);background:var(--field-bg,#111);border:1.5px solid var(--field-line,#55555c);border-radius:12px;transition:border-color .15s}.ds-input::placeholder{color:var(--muted,#a6a6ad)}.ds-input:hover{border-color:var(--muted,#a6a6ad)}.ds-input:focus-visible{outline:3px solid var(--pink,#ff4f9a);outline-offset:1px;border-color:var(--pink,#ff4f9a)}"
+    },
+    {
+      "name": "Collection Tabs",
+      "kind": "nav",
+      "refersTo": "tabs-track",
+      "description": "Segmented control: graphite pill track, active tab inverts to ink.",
+      "html": "<nav class=\"ds-tabs\"><a href=\"#\" aria-current=\"page\">Feed</a><a href=\"#\">Dashboards</a><a href=\"#\">Types</a><a href=\"#\">Settings</a></nav>",
+      "css": ".ds-tabs{display:inline-flex;gap:4px;padding:4px;background:var(--tile,#1d1d1f);border-radius:999px}.ds-tabs a{padding:.5rem 1.05rem;border-radius:999px;color:var(--muted,#a6a6ad);text-decoration:none;font:600 16px 'Rubik',system-ui,sans-serif;transition:background-color .15s,color .15s}.ds-tabs a:hover{color:var(--ink,#f5f5f2);background:var(--tile-2,#2a2a2d)}.ds-tabs a[aria-current=page]{color:var(--ground,#111);background:var(--ink,#f5f5f2)}.ds-tabs a:focus-visible{outline:3px solid var(--focus,#fff);outline-offset:2px}"
+    },
+    {
+      "name": "Type Chips",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Pills in the type's meaning hue; neutral chips sit on raised graphite.",
+      "html": "<div class=\"ds-chips\"><span class=\"ds-chip\" style=\"background:#c7f24a\">💸 Expenses</span><span class=\"ds-chip\" style=\"background:#ff8a1f\">🤝 Debts</span><span class=\"ds-chip\" style=\"background:#3d5afe;color:#fff\">⏰ Reminders</span><span class=\"ds-chip\" style=\"background:#ff4f9a\">🎯 Goals</span><span class=\"ds-chip\" style=\"background:#e2d8ff\">📝 Notes</span><span class=\"ds-chip ds-chip-n\">Money</span></div>",
+      "css": ".ds-chips{display:flex;flex-wrap:wrap;gap:.4rem}.ds-chip{display:inline-flex;align-items:center;gap:.35rem;padding:.35rem .8rem;border-radius:999px;color:#111;font:600 .9rem 'Rubik',system-ui,sans-serif}.ds-chip-n{background:var(--tile-2,#2a2a2d);color:var(--ink,#f5f5f2)}"
+    },
+    {
+      "name": "Widget Tile",
+      "kind": "card",
+      "refersTo": "tile-lime",
+      "description": "Signature landing unit: widget name with SVG line icon, huge tabular numeral, one sentence, signed source line.",
+      "html": "<div class=\"ds-w\"><div class=\"ds-w-k\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"6\" width=\"18\" height=\"13\" rx=\"3\"/><path d=\"M3 10h18M7 15h3\"/></svg>Spent this month</div><div class=\"ds-w-n\">1.94<small>M</small></div><div class=\"ds-w-s\">COP across 14 expenses, groceries the biggest</div><div class=\"ds-w-by\"><span class=\"ds-who\">A</span>Ana via Claude, 2 min ago</div></div>",
+      "css": ".ds-w{background:#c7f24a;color:#111;border-radius:22px;padding:1.4rem;min-height:15rem;display:flex;flex-direction:column;max-width:20rem;font-family:'Rubik',system-ui,sans-serif}.ds-w-k{display:flex;align-items:center;gap:.5rem;font-weight:600;font-size:.92rem}.ds-w-n{margin-top:auto;font-size:4.5rem;font-weight:900;line-height:.9;letter-spacing:-.04em;font-variant-numeric:tabular-nums}.ds-w-n small{font-size:.5em;font-weight:700;letter-spacing:-.01em;margin-left:.15em}.ds-w-s{font-weight:500;margin-top:.55rem;line-height:1.35}.ds-w-by{display:flex;align-items:center;gap:.4rem;margin-top:.9rem;font-size:.84rem;font-weight:600;opacity:.8}.ds-who{display:inline-grid;place-items:center;width:1.35rem;height:1.35rem;border-radius:50%;background:#111;color:#fff;font-size:.68rem;font-weight:800}"
+    },
+    {
+      "name": "Dashboard List View",
+      "kind": "card",
+      "refersTo": "tile",
+      "description": "Graphite tile with a hue head slab carrying the title and a big count; rows with hue icon squares and right-aligned amounts.",
+      "html": "<section class=\"ds-view\"><div class=\"ds-view-head\"><h2>Groceries</h2><span class=\"ds-count\">14</span></div><ul class=\"ds-rows\"><li><span class=\"ds-ico\">🛒</span><div class=\"ds-main\"><a href=\"#\">Supermarket</a><div class=\"ds-by\">by Ana via Claude</div></div><span class=\"ds-amt\">45,000</span></li><li><span class=\"ds-ico\">🥖</span><div class=\"ds-main\"><a href=\"#\">Bakery</a><div class=\"ds-by\">by Luis via Grok</div></div><span class=\"ds-amt\">12,500</span></li></ul></section>",
+      "css": ".ds-view{--pad:1.35rem;background:var(--tile,#1d1d1f);color:var(--ink,#f5f5f2);border-radius:22px;padding:var(--pad);max-width:28rem;font-family:'Rubik',system-ui,sans-serif}.ds-view-head{display:flex;align-items:flex-end;gap:.75rem;background:#c7f24a;color:#111;margin:calc(-1*var(--pad)) calc(-1*var(--pad)) 1.1rem;padding:1.15rem var(--pad) 1.2rem;border-radius:22px 22px 0 0;min-height:6.5rem}.ds-view-head h2{margin:0;font-size:1.15rem;font-weight:700;letter-spacing:-.01em}.ds-count{margin-left:auto;font-size:3.2rem;font-weight:900;line-height:.9;letter-spacing:-.035em;font-variant-numeric:tabular-nums}.ds-rows{list-style:none;margin:0;padding:0}.ds-rows li{display:flex;gap:.9rem;align-items:flex-start;padding:.9rem 0;border-bottom:1px solid var(--line,#333337)}.ds-rows li:last-child{border-bottom:0}.ds-ico{display:inline-grid;place-items:center;width:2.75rem;height:2.75rem;border-radius:13px;background:#c7f24a;font-size:1.35rem;flex:none}.ds-main{flex:1;min-width:0}.ds-main a{color:inherit;font-weight:700;font-size:1.05rem;text-decoration:none}.ds-main a:hover{text-decoration:underline}.ds-by{font-size:.85rem;color:var(--muted,#a6a6ad)}.ds-amt{margin-left:auto;font-weight:800;font-size:1.15rem;letter-spacing:-.02em;font-variant-numeric:tabular-nums}"
+    },
+    {
+      "name": "Onboarding Step Tiles",
+      "kind": "custom",
+      "refersTo": "tile-pink",
+      "description": "The full-colour tile is where you are; done steps are graphite with a hue-text check; later steps are outlined.",
+      "html": "<ol class=\"ds-steps\"><li class=\"ds-step ds-done\"><span class=\"ds-n\"><svg viewBox=\"0 0 24 24\" width=\"40\" height=\"40\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"/></svg></span><span class=\"ds-t\">Create a token</span><span class=\"ds-s\">Done</span></li><li class=\"ds-step ds-now\" aria-current=\"step\"><span class=\"ds-n\">2</span><span class=\"ds-t\">Connect your agent</span><span class=\"ds-s\">Waiting for its first call</span></li><li class=\"ds-step ds-later\"><span class=\"ds-n\">3</span><span class=\"ds-t\">Say it once</span><span class=\"ds-s\">Last</span></li></ol>",
+      "css": ".ds-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;font-family:'Rubik',system-ui,sans-serif}.ds-step{border-radius:22px;padding:1.15rem 1.3rem 1.2rem;min-height:9.5rem;display:grid;grid-template-rows:1fr auto auto;background:var(--tile,#1d1d1f);color:var(--ink,#f5f5f2)}.ds-n{font-size:3rem;font-weight:900;line-height:.9;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:var(--pink-text,#ff7ab3)}.ds-t{font-size:1.15rem;font-weight:800;letter-spacing:-.015em;margin-top:.8rem}.ds-s{font-size:.88rem;font-weight:600;color:var(--muted,#a6a6ad)}.ds-now{background:#ff4f9a;color:#111}.ds-now .ds-n,.ds-now .ds-s{color:inherit}.ds-later{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line,#333337)}.ds-later .ds-n{color:var(--muted,#a6a6ad)}"
+    },
+    {
+      "name": "Menu Panel",
+      "kind": "nav",
+      "refersTo": "menu-panel",
+      "description": "The only element with a shadow: graphite panel, 18px radius, pop shadow.",
+      "html": "<div class=\"ds-menu\"><div class=\"ds-menu-label\">Your collections</div><a href=\"#\" aria-current=\"true\">Casa</a><a href=\"#\">Personal</a></div>",
+      "css": ".ds-menu{background:var(--tile,#1d1d1f);color:var(--ink,#f5f5f2);border-radius:18px;padding:.45rem;min-width:16rem;box-shadow:0 10px 30px rgb(0 0 0/45%),0 2px 6px rgb(0 0 0/35%);font-family:'Rubik',system-ui,sans-serif}.ds-menu-label{padding:.45rem .75rem .3rem;font-size:.8rem;color:var(--muted,#a6a6ad)}.ds-menu a{display:flex;padding:.6rem .75rem;border-radius:12px;color:inherit;text-decoration:none}.ds-menu a:hover{background:var(--tile-2,#2a2a2d)}.ds-menu a[aria-current=true]{font-weight:700;background:var(--tile-2,#2a2a2d)}.ds-menu a:focus-visible{outline:3px solid var(--focus,#fff);outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Home Screen",
+    "overview": "Memi is the household's home screen. The month is answered in big, saturated widget tiles, each a live number or list that an agent keeps current. The ground is near-black, the neutral tiles are graphite, and five owned hues each carry one fixed meaning, so a colour on screen always says what kind of thing it is before a word is read. Strip the content away and the system is still recognizable: a black ground holding a mosaic of rounded, saturated slabs of different sizes.\n\nDensity is calm, not sparse. Tiles sit on a 12px gutter and carry one idea each: a name, a huge tabular number, one sentence, and a signed source line (\"Ana via Claude\"). The signed-in app uses the same material: graphite cards, hue head slabs on dashboard views, hue chips on feed rows. Controls are pills; containers are 22px slabs; everything is flat. The system is dark-first, with a cool pale-gray light variant that keeps the same hues and swaps only neutrals and hue-as-text tones.\n\nIt rejects the white dev-tool page with a product screenshot, and the warm-cream notebook it replaced.",
+    "keyCharacteristics": [
+      "Near-black ground (light variant: cool pale gray), graphite tiles, five hues with fixed meanings.",
+      "22px rounded slabs and pill controls; flat at rest, one shadow reserved for menus.",
+      "Rubik from 400 to 900; numerals heavy, tabular and large.",
+      "The full-colour tile marks the current or primary thing; everything else is graphite.",
+      "Authored SVG line icons or CSS-drawn chevrons; entry-type emoji are user data."
+    ],
+    "rules": [
+      {
+        "name": "The Fixed Meaning Rule",
+        "body": "Pink is Memi and the primary action, lime is money, blue is time, orange is debts, lavender is memory and notes. Built-in types map by meaning (expense lime, debt orange, event/reminder/task blue, goal pink, note lavender); a dashboard view takes a hue only when every type it filters shares one. Never pick a hue for decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Loud Tile Rule",
+        "body": "The full-colour tile marks the current or primary thing: the onboarding step you are on, the landing hero, the first memory saved. Completed steps return to graphite with a hue-text numeral; later steps are outlined only.",
+        "section": "colors"
+      },
+      {
+        "name": "The Hue Ink Rule",
+        "body": "Text on a hue fill is on-hue near-black, except on Time Blue, which takes white. On a pink slab the primary button inverts to an ink pill.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tracking Floor Rule",
+        "body": "Display and headline text tracks no tighter than -0.035em and carries positive word-spacing (+0.06em to +0.08em). Only numerals go to -0.04em.",
+        "section": "typography"
+      },
+      {
+        "name": "The Heavy Numbers Rule",
+        "body": "Every count, amount and total is weight 800–900 with tabular figures. Amounts in feed rows sit right-aligned at 800.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Shadow Rule",
+        "body": "Tiles, cards, buttons and chips never cast shadows. The pop shadow exists only on floating menus.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** assign hues by meaning only: pink Memi and primary action, lime money, blue time, orange debts, lavender memory and notes.",
+      "**Do** mark the current or primary thing with the one full-colour tile and leave the rest graphite.",
+      "**Do** use 22px slabs for containers and full pills for every control.",
+      "**Do** set counts and amounts in Rubik 800–900 with tabular figures, right-aligned in rows.",
+      "**Do** keep display tracking at -0.035em or looser with positive word-spacing; -0.04em on numerals only.",
+      "**Do** draw UI icons as inline SVG line icons (stroke about 2.2, round caps and joins) or CSS chevrons.",
+      "**Do** give every empty state a concrete sentence the user can tell an agent, and a way to connect one.",
+      "**Do** keep final values in the HTML so motion is decoration, and turn all of it off under reduced motion."
+    ],
+    "donts": [
+      "**Don't** add shadows to tiles, cards, buttons or chips; the pop shadow is for menus only.",
+      "**Don't** use a hue for decoration, or put two meanings on one hue.",
+      "**Don't** put eyebrow or kicker labels above headings.",
+      "**Don't** use unicode glyphs or icon fonts for UI icons; emoji appear only as user-chosen entry-type icons.",
+      "**Don't** use white text on any hue except Time Blue.",
+      "**Don't** load fonts from a CDN; Rubik is self-hosted under the strict CSP."
+    ]
+  }
+}

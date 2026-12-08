@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "rubik",
+        "createdAt": "2026-12-07T16:05:06.038Z",
+        "reason": "user confirmed downloading Rubik for the redesign; DESIGN.md is rewritten at finish"
+      }
+    ]
+  }
+}
