@@ -141,6 +141,10 @@ old_base=$(app_url "$source_app")
 wait_health "$old_base"
 smoke seed "$old_base"
 docker stop "$source_app" >/dev/null
+# The object deletion queue only fills when S3 storage is configured; seed
+# one row so the dump/restore proof covers it like every other table.
+docker exec "$source_db" psql -Xq -v ON_ERROR_STOP=1 -U memi -d memi \
+  -c "INSERT INTO attachment_object_deletions (storage_key) VALUES ('attachments/upgrade-fixture')"
 # Fail if the fixture accidentally leaves a table empty.
 docker exec -i "$source_db" psql -Xq -v ON_ERROR_STOP=1 -U memi -d memi <<'SQL'
 DO $$ DECLARE t text; n bigint; BEGIN
