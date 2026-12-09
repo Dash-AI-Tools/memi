@@ -21,7 +21,7 @@ flowchart LR
     MCP & API & WEB --> CORE
     CORE --> DB
   end
-  PG[("PostgreSQL 17<br/>data, search index, files")]
+  PG[("PostgreSQL 19<br/>data, search index, files")]
   A -- "Streamable HTTP + Bearer token" --> SRV
   S -- "JSON + Bearer token" --> SRV
   P -- "HTML forms + session cookie" --> SRV
@@ -33,7 +33,7 @@ flowchart LR
 | Layer | Choice | Notes |
 | --- | --- | --- |
 | Language | Go 1.26+ | Standard library `net/http` routing (method + path patterns), `html/template`, `log/slog`, `embed`. |
-| Database | PostgreSQL 17 | The only stateful dependency. Holds data, the full-text index and attachment bytes. |
+| Database | PostgreSQL 19 | The only stateful dependency. Holds data, the full-text index and attachment bytes. |
 | DB driver | [pgx v5](https://github.com/jackc/pgx) (`pgxpool`) | Plain SQL, no ORM. Every value is a bound parameter. |
 | MCP | [modelcontextprotocol/go-sdk](https://github.com/modelcontextprotocol/go-sdk) | Stateless Streamable HTTP; tool input schemas are generated from Go structs. |
 | Passwords | `golang.org/x/crypto/bcrypt` | Cost 12. |
@@ -149,18 +149,20 @@ Server-rendered pages per collection: feed with search and filters, entry pages 
 flowchart LR
   U["Browser / agent"] -- HTTPS --> RP["Reverse proxy<br/>(Dokploy Traefik, Caddy…)"]
   RP -- "HTTP :8080" --> M["memi container<br/>distroless, non-root"]
-  M -- "TCP 5432" --> D[("db container<br/>postgres:17-alpine")]
-  D --- V[("volume memi-db")]
+  M -- "TCP 5432" --> D[("db container<br/>postgres:19-alpine")]
+  D --- V[("volume memi-db-pg19")]
 ```
 
 - The image is a single static binary; the container health check runs `memi healthcheck`, which calls `/healthz`.
 - `docker-compose.yml` binds no host ports (the proxy routes to service `memi` on 8080); `docker-compose.override.yml` publishes 8080 for local use.
 - Scale: one instance is the expected setup for a household or small team. More instances work against the same database (stateless MCP, sessions in Postgres, migrations under a lock); only the login throttle is per instance.
-- Backups: back up the `memi-db` volume or run `pg_dump`. See [dokploy.md](dokploy.md).
+- Backups: back up the live `memi-db-pg19` volume or run `pg_dump`. See [dokploy.md](dokploy.md).
+
+PostgreSQL 19 mounts `memi-db-pg19` at `/var/lib/postgresql` and uses the image's version-specific PGDATA. The legacy `memi-db` volume remains read-only at `/legacy-data`; a Compose startup guard requires a verified restore acknowledgement when legacy data is present. See [the major-version upgrade procedure](postgres-upgrade.md). Application migrations and pgx connections retain their existing ownership.
 
 ## Testing
 
-- `make test-db` starts a throwaway `postgres:17-alpine` on `localhost:55432`; `make test` runs `go test -race ./...` with `MEMI_TEST_DATABASE_URL` set. Without it, database-backed tests are skipped.
+- `make test-db` starts a throwaway `postgres:19-alpine` on `localhost:55432`; `make test` runs `go test -race ./...` with `MEMI_TEST_DATABASE_URL` set. Without it, database-backed tests are skipped.
 - `internal/testdb` gives each test its own freshly migrated database, so tests never share state.
 - Core tests cover rules directly; adapter tests drive the real handlers: an MCP client over HTTP, REST requests through `httptest`, and a cookie-carrying browser for the web app (including CSRF, escaping and role checks).
 - `scripts/e2e-household.sh` runs the two-person household walkthrough against a running instance.

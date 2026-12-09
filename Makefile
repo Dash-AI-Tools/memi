@@ -11,12 +11,7 @@ run:
 
 # Start (idempotently) a throwaway PostgreSQL for the test suite.
 test-db:
-	@docker inspect memi-test-pg >/dev/null 2>&1 \
-		&& docker start memi-test-pg >/dev/null \
-		|| docker run -d --name memi-test-pg -p 55432:5432 \
-			-e POSTGRES_USER=memi -e POSTGRES_PASSWORD=memi -e POSTGRES_DB=memi \
-			postgres:17-alpine >/dev/null
-	@until docker exec memi-test-pg pg_isready -U memi >/dev/null 2>&1; do sleep 1; done
+	@./scripts/test-db.sh
 	@echo "test database ready: $(TEST_DB_URL)"
 
 test:

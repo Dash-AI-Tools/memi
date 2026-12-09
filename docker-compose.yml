@@ -6,14 +6,30 @@ name: memi
 
 services:
   db:
-    image: postgres:17-alpine
+    image: postgres:19-alpine
     restart: unless-stopped
+    # Keep legacy storage read-only until its restore has been verified.
+    # A shell command preserves the official image's initialization/user handling.
+    command:
+      - sh
+      - -ec
+      - |
+        if [ -f /legacy-data/PG_VERSION ]; then
+          if [ ! -f /var/lib/postgresql/.memi-pg17-restore-verified ] ||
+             [ ! -f /var/lib/postgresql/19/docker/PG_VERSION ] ||
+             [ "$$(cat /var/lib/postgresql/19/docker/PG_VERSION)" != 19 ]; then
+            echo 'Legacy PostgreSQL data found. Complete docs/postgres-upgrade.md before starting Memi.' >&2
+            exit 1
+          fi
+        fi
+        exec docker-entrypoint.sh postgres
     environment:
       POSTGRES_USER: memi
       POSTGRES_DB: memi
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     volumes:
-      - memi-db:/var/lib/postgresql/data
+      - memi-db-pg19:/var/lib/postgresql
+      - memi-db:/legacy-data:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U memi -d memi"]
       interval: 5s
@@ -41,3 +57,4 @@ services:
 
 volumes:
   memi-db:
+  memi-db-pg19:

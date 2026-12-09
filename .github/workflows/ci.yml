@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:19-alpine
         env:
           POSTGRES_USER: memi
           POSTGRES_PASSWORD: memi
@@ -33,10 +33,18 @@ jobs:
       - name: gofmt
         run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
       - run: go vet ./...
-      - run: go test -race ./...
+      - run: go test -race -timeout 300s ./...
+
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rehearse PostgreSQL upgrade and container lifecycle
+        run: ./scripts/test-postgres-upgrade.sh
 
   image:
-    needs: test
+    needs: [test, upgrade]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:

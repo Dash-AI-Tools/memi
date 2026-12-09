@@ -13,7 +13,7 @@
   <a href="https://github.com/Dash-AI-Tools/memi/actions/workflows/ci.yml"><img src="https://github.com/Dash-AI-Tools/memi/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
   <img src="https://img.shields.io/badge/go-1.26%2B-00ADD8.svg" alt="Go 1.26 or newer">
-  <img src="https://img.shields.io/badge/postgres-17-336791.svg" alt="PostgreSQL 17">
+  <img src="https://img.shields.io/badge/postgres-19-336791.svg" alt="PostgreSQL 19">
 </p>
 
 <p align="center">
@@ -190,6 +190,8 @@ Memi is configured with environment variables. With the provided compose file yo
 
 Invalid values stop startup with a message naming the variable. Database migrations run automatically at startup.
 
+Existing PostgreSQL 17 installations must follow the [PostgreSQL 19 upgrade guide](docs/postgres-upgrade.md) before redeploying. The stack refuses startup when legacy data has not been migrated and verified.
+
 ## Tokens and security
 
 - A token secret starts with `memi_` and is shown exactly once, when you create it. Memi stores only a hash, so a lost token cannot be recovered; create a new one.
@@ -200,7 +202,7 @@ Invalid values stop startup with a message naming the variable. Database migrati
 - After you and your household have signed up, set `MEMI_ALLOW_SIGNUP=false` and redeploy. People can still join through invite links.
 - Run Memi behind HTTPS (Dokploy and most reverse proxies do this for you) because tokens and passwords travel in headers and forms.
 - Login throttling is in memory and per instance. It resets on restart.
-- Backups: everything, including attachments, lives in PostgreSQL (volume `memi-db` in the compose file). A regular Postgres backup is a complete backup. See [docs/dokploy.md](docs/dokploy.md) for `pg_dump` examples.
+- Backups: everything, including attachments, lives in PostgreSQL (volume `memi-db-pg19` in the compose file). A regular Postgres backup is a complete backup. See [docs/dokploy.md](docs/dokploy.md) for `pg_dump` examples.
 
 ## REST API
 
@@ -220,7 +222,7 @@ See [docs/api.md](docs/api.md) for every endpoint, the error format (`{"error": 
 Requirements: Go 1.26 or newer and Docker (for the test database).
 
 ```bash
-make test-db   # starts a throwaway postgres:17-alpine on localhost:55432
+make test-db   # starts a throwaway postgres:19-alpine on localhost:55432
 make test      # runs go test -race ./... against it
 make run       # runs the server (needs DATABASE_URL, see below)
 ```

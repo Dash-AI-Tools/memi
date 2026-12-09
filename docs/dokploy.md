@@ -57,27 +57,32 @@ The compose file deliberately does not publish host ports; Dokploy routes the do
 
 ## Backups
 
-Everything Memi stores, including attachments, is in PostgreSQL. The data lives in the named volume `memi-db`.
+PostgreSQL 19 stores its cluster at `/var/lib/postgresql/19/docker` inside the volume mounted at `/var/lib/postgresql`. The retained legacy `memi-db` volume is a rollback snapshot, not the current backup source.
 
-Option A: volume backups. In Dokploy, configure a backup for the `memi-db` volume (Volume Backups) with a schedule and an S3-compatible destination.
+Everything Memi stores, including attachments, is in PostgreSQL. The data lives in the named volume `memi-db-pg19`.
+
+Option A: volume backups. In Dokploy, configure a backup for the `memi-db-pg19` volume (Volume Backups) with a schedule and an S3-compatible destination.
 
 Option B: scheduled `pg_dump`. Run this on the Dokploy host (for example from a cron job or a Dokploy scheduled job), adjusting the container name, which you can find with `docker ps | grep db`:
 
 ```bash
+umask 077
 docker exec <memi-db-container> pg_dump -U memi -d memi -Fc > memi-$(date +%F).dump
 ```
 
 Restore into an empty database (stop the `memi` service first so nothing is writing):
 
 ```bash
-docker exec -i <memi-db-container> pg_restore -U memi -d memi --clean --if-exists < memi-2026-12-07.dump
+docker exec -i <memi-db-container> pg_restore -U memi -d memi --exit-on-error --single-transaction --no-owner --no-acl < memi-2026-12-07.dump
 ```
 
 Then start the `memi` service again. Test a restore at least once before you rely on a backup.
 
 ## Updating
 
-Click Redeploy (or enable auto deploy on pushes). Dokploy pulls the latest `main`, rebuilds, and restarts the services. Database migrations run automatically when Memi starts, and your data persists in `memi-db`. To pin a version, set the branch to a release tag instead of `main`. Back up before major upgrades.
+**Upgrading from PostgreSQL 17:** disable auto deploy and follow [the PostgreSQL upgrade guide](postgres-upgrade.md) before redeploying this revision. A major-version upgrade needs a verified dump/restore into the new volume; changing the image tag is insufficient. The legacy volume remains read-only and normal startup is blocked until verification is acknowledged.
+
+Click Redeploy (or enable auto deploy on pushes). Dokploy pulls the latest `main`, rebuilds, and restarts the services. Database migrations run automatically when Memi starts, and your data persists in `memi-db-pg19`. To pin a version, set the branch to a release tag instead of `main`. Back up before major upgrades.
 
 ## Using the prebuilt image
 

@@ -9,7 +9,7 @@ Requirements: Go 1.26 or newer and Docker.
 ```bash
 git clone https://github.com/Dash-AI-Tools/memi.git
 cd memi
-make test-db   # throwaway postgres:17-alpine on localhost:55432
+make test-db   # throwaway postgres:19-alpine on localhost:55432
 make test      # go test -race ./... with MEMI_TEST_DATABASE_URL set
 ```
 
@@ -27,6 +27,10 @@ Then open http://localhost:8080. Other targets: `make build`, `make fmt`, `make 
 - Adapters (REST, MCP, web) are tested over HTTP with `httptest` against the same database.
 - New behavior needs tests; bug fixes need a test that fails without the fix.
 - CI runs `gofmt`, `go vet` and `go test -race ./...` against a Postgres service. Run the same locally before pushing.
+
+The test database command requires PostgreSQL 19 and refuses an existing older container. It never deletes that container automatically. Only if its data is disposable, run `docker rm -fv memi-test-pg` and then `make test-db`.
+
+Run `./scripts/test-postgres-upgrade.sh` to rehearse the PostgreSQL 17 → 19 upgrade, failed-restore handling, data preservation, container persistence and rollback. It needs Docker Compose, curl and Python 3, and creates only uniquely named disposable resources. CI runs it before publishing images.
 
 ## Spec-driven workflow (OpenSpec)
 
