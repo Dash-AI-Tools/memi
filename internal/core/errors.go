@@ -25,6 +25,7 @@ const (
 	Unauthorized Kind = "unauthorized"
 	TooLarge     Kind = "too_large"
 	RateLimited  Kind = "rate_limited"
+	Unavailable  Kind = "unavailable" // a dependency (file storage) is down; retry later
 )
 
 // Error is the only error type adapters need to special-case. Messages are
@@ -107,6 +108,8 @@ func HTTPStatus(err error) int {
 		return http.StatusRequestEntityTooLarge
 	case RateLimited:
 		return http.StatusTooManyRequests
+	case Unavailable:
+		return http.StatusServiceUnavailable
 	}
 	return http.StatusInternalServerError
 }

@@ -24,6 +24,9 @@ type Config struct {
 	BaseURL         string // public URL, used to build invite links
 	AllowSignup     bool   // open registration without an invite
 	BcryptCost      int    // password hashing cost; 0 means 12 (tests lower it)
+	// Objects stores new raster image attachments; nil keeps every
+	// attachment in PostgreSQL.
+	Objects ObjectStore
 }
 
 // Service is the domain entry point. Every operation takes a context and, where
@@ -32,6 +35,8 @@ type Service struct {
 	pool *pgxpool.Pool
 	cfg  Config
 	now  func() time.Time // injectable clock; nil means time.Now
+
+	purgeNow chan struct{} // wakes RunObjectPurger after deletes
 
 	dummyOnce sync.Once
 	dummy     []byte
@@ -48,7 +53,7 @@ func NewService(pool *pgxpool.Pool, cfg Config) *Service {
 	if cfg.BcryptCost == 0 {
 		cfg.BcryptCost = 12
 	}
-	return &Service{pool: pool, cfg: cfg}
+	return &Service{pool: pool, cfg: cfg, purgeNow: make(chan struct{}, 1)}
 }
 
 // Config returns the service configuration.

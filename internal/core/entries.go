@@ -433,6 +433,9 @@ func (s *Service) DeleteEntry(ctx context.Context, actor Actor, entryID string) 
 	if _, err := s.authorizeEntry(ctx, actor, entryID, RoleEditor); err != nil {
 		return err
 	}
-	_, err := s.pool.Exec(ctx, `DELETE FROM entries WHERE id = $1`, entryID)
-	return err
+	if _, err := s.pool.Exec(ctx, `DELETE FROM entries WHERE id = $1`, entryID); err != nil {
+		return err
+	}
+	s.nudgePurge()
+	return nil
 }

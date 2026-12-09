@@ -30,12 +30,15 @@ Before writing anything:
 1. Call whoami to learn who you act for, your token scope (read or write), your default collection and the collections you can use.
 2. Call list_types to see the type keys and their fields for the target collection.
 
+If none of your collections fits the work (for example a new project or household), create one with create_collection: you become its owner, it starts with the default types and an Overview dashboard, and save_type adds more. Your default collection does not change, so pass the new collection's slug explicitly.
+
 When saving with remember:
 - Pick the most specific type that fits. If none fits, use save_type to define one (editors only) or fall back to a note.
 - Put the type's attributes in data, using the field keys from list_types (for example data: {"amount": 23.1, "category": "health"}). Required fields must be present; select fields only accept their listed options.
 - Use tags for free-form topics (for example "health", "trip-2026") and use title and body for the human-readable description.
 - Money amounts are plain numbers in the collection currency (shown by whoami and list_types); do not put currency symbols in data.
 - Dates are YYYY-MM-DD or RFC 3339 datetimes. The date parameter sets the type's date field.
+- Attach photos, receipts and documents to an entry with attach_file (base64 content); get_entry lists them with download URLs that need your token.
 - Search before creating, to avoid duplicates; update_entry an existing entry instead of adding a near-copy.
 
 Working on an existing entry:

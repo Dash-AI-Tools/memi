@@ -1,6 +1,6 @@
 # MCP reference
 
-Memi exposes its memory to AI agents through the Model Context Protocol. This page documents the endpoint, the 14 tools, the filter model they share, and how errors work.
+Memi exposes its memory to AI agents through the Model Context Protocol. This page documents the endpoint, the 17 tools, the filter model they share, and how errors work.
 
 ## Endpoint and authentication
 
@@ -8,7 +8,7 @@ Memi exposes its memory to AI agents through the Model Context Protocol. This pa
 - Transport: Streamable HTTP, stateless: there is no server-side session, so every request is authenticated on its own and a server restart or a proxy in front loses nothing.
 - Auth: `Authorization: Bearer memi_...` on every request. Without a valid token the server answers HTTP 401 with `WWW-Authenticate: Bearer` (a missing header gets a plain-text message that shows the expected header).
 
-Create tokens in the web app (Tokens page). A token acts as its owner: tool calls follow the same roles as the web app (owner, editor, viewer) and the token's scope. A `read` token can use every tool except those that write (`save_type`, `remember`, `update_entry`, `delete_entry`, `attach_file`, `annotate`, `delete_annotation`, `save_dashboard`); those return an error saying the token has read-only scope. Non-members of a collection get "not found", never "forbidden".
+Create tokens in the web app (Tokens page). A token acts as its owner: tool calls follow the same roles as the web app (owner, editor, viewer) and the token's scope. A `read` token can use every tool except those that write (`create_collection`, `save_type`, `remember`, `update_entry`, `delete_entry`, `attach_file`, `annotate`, `delete_annotation`, `save_dashboard`); those return an error saying the token has read-only scope. Non-members of a collection get "not found", never "forbidden".
 
 Client setup snippets are in the [README](../README.md#connect-your-agent).
 
@@ -18,6 +18,8 @@ On connection the server sends instructions that tell the agent, in short:
 
 - what Memi is: a shared memory of typed entries in personal or shared collections that people and agents read and write together;
 - to call `whoami` first (identity, token scope, default collection, roles) and `list_types` before writing, and to pick the most specific type;
+- to create a collection with `create_collection` when none fits, then add types with `save_type`, passing the new slug explicitly;
+- to attach photos, receipts and documents with `attach_file`;
 - how to write: put the type's attributes in `data` using the keys from `list_types`, use `tags` for free-form topics, give money as plain numbers in the collection currency, send dates as `YYYY-MM-DD` or RFC 3339, and search before creating to avoid duplicates;
 - to use `search` for finding entries and `aggregate` for totals, counts and breakdowns, and to read tool errors and retry with corrected arguments.
 
@@ -56,6 +58,19 @@ Result: `name`, `email`, `token_name`, `scope` (`read` or `write`), `default_col
 ### list_collections
 
 Collections you belong to, with role, timezone and currency, a `members` list (`name`, `role`) and an `agents` list (`name`, `owner`, `ref`: members' active API tokens, which entries can be assigned to) for each. No parameters. Result: `{"collections": [...]}` with the same collection fields as `whoami`.
+
+### create_collection
+
+Create a shared collection. Needs a `write` token. You (the token's owner) become its owner and only member; invite people from the web app. The collection gets the default types below and an Overview dashboard, exactly like one created in the web app. Your default collection does not change, so pass the returned `slug` as `collection` to other tools. Create one only when none of your collections fits; then use `save_type` to add its types.
+
+| Parameter | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `name` | string | yes | Up to 100 characters. The slug is derived from it (`family-trip`, then `family-trip-2`, ...). |
+| `description` | string | no | Up to 1000 characters. |
+| `timezone` | string | no | IANA name such as `Europe/Madrid`; defaults to `MEMI_DEFAULT_TIMEZONE`. |
+| `currency` | string | no | ISO 4217 code such as `EUR`; defaults to `MEMI_DEFAULT_CURRENCY`. |
+
+Result: the collection (`id`, `slug`, `name`, `description`, `role` = `owner`, `timezone`, `currency`, `personal` = false). Invalid fields return a validation error naming each one.
 
 ### list_types
 
@@ -216,6 +231,8 @@ Attach a file to an entry. Needs a `write` token and the editor role.
 | `filename` | string | yes | |
 | `content_base64` | string | yes | Base64 of the file, with no `data:` prefix needed (a `data:` URL prefix, line breaks, URL-safe alphabet and missing padding are tolerated). Invalid base64 is a validation error. |
 | `content_type` | string | no | MIME type; detected from the content when omitted. |
+
+Images are stored wherever the server keeps attachments: in PostgreSQL, or in a private SeaweedFS bucket when the operator enabled it. Either way the result and `get_entry` show the same Memi download `url`, never a storage address. With SeaweedFS enabled, an image upload during a storage outage fails with "file storage is temporarily unavailable; try again in a few minutes" and attaches nothing; retry later.
 
 Result: the attachment (`id`, `filename`, `content_type`, `size_bytes`, `url`). Limits: each file up to `MEMI_MAX_UPLOAD_MB` (default 10 MB), at most 20 attachments per entry. Base64 inflates the payload by a third, so large files are better sent through the [REST API](api.md#post-apiv1entriesidattachments).
 

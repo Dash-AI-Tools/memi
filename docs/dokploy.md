@@ -55,11 +55,42 @@ The compose file deliberately does not publish host ports; Dokploy routes the do
    ```
 5. When everyone who needs an account has one, set `MEMI_ALLOW_SIGNUP=false` in the Environment tab and redeploy. People can still join shared collections through invite links.
 
+## Optional: image storage in SeaweedFS
+
+By default every attachment is stored in PostgreSQL. To keep image bytes out of the database, point Memi at a private bucket on a [SeaweedFS](https://github.com/seaweedfs/seaweedfs) S3 gateway. New raster images (PNG, JPEG, GIF, WebP, ...) uploaded from the web app, the REST API or MCP `attach_file` then go to the bucket. PDFs, SVGs and other files, and every attachment that already exists, stay in PostgreSQL. Memi keeps the entry link, the metadata and the permission checks: images are still served only through Memi's own `/files/<id>` URLs, and the bucket, its address and its keys are never shown to users or agents.
+
+1. **Lock SeaweedFS down first.** Memi only needs the S3 gateway (port `8333`). The filer (`8888`) and master (`9333`) have no authentication by default: anyone who can reach them can read and overwrite every file, bypassing Memi. Remove any public domains for the filer and master, and give the S3 gateway a public domain only if Memi cannot reach it internally, then always with HTTPS.
+2. **Create the bucket and a key for Memi.** In a shell on the SeaweedFS container (`weed shell`):
+
+   ```
+   s3.bucket.create -name memi
+   s3.configure -user memi -access_key <access key> -secret_key <secret key> -buckets memi -actions Read,Write,List -apply
+   ```
+
+   Generate both keys with `openssl rand -hex 20`. With identities configured, anonymous requests to the gateway are refused.
+3. **Set Memi's environment** and redeploy:
+
+   ```
+   MEMI_S3_ENDPOINT=http://<seaweedfs-s3-host>:8333
+   MEMI_S3_BUCKET=memi
+   MEMI_S3_ACCESS_KEY=<access key>
+   MEMI_S3_SECRET_KEY=<secret key>
+   ```
+
+   Use an address Memi's container reaches over the internal Docker network (for example both stacks attached to `dokploy-network` and the SeaweedFS service name as host). Set all four variables or none; a partial set stops startup with a message naming what is missing. `MEMI_S3_REGION` defaults to `us-east-1`.
+4. **Check the logs.** On startup Memi logs `attachment storage: images in S3 bucket` (or `PostgreSQL`). If the bucket cannot be reached it logs a warning and starts anyway.
+
+While SeaweedFS is down, new image uploads fail with "file storage is temporarily unavailable" (HTTP 503) instead of falling back to PostgreSQL, and stored images return 503 until it is back. Everything else keeps working. Deleting an entry, an attachment or a collection always succeeds at once; the matching objects are queued and removed from the bucket in the background, retrying until SeaweedFS answers.
+
+To turn the feature off, unset the variables and redeploy: new images go to PostgreSQL again. Images already in the bucket still need it to be downloaded and cleaned up, so keep SeaweedFS running (and the variables set) until those entries are deleted. Memi logs a warning with their count when they exist but storage is off.
+
+Rollback: once images are stored in SeaweedFS, do not roll Memi back to a version without this feature. Older versions see those attachments as empty files.
+
 ## Backups
 
 PostgreSQL 19 stores its cluster at `/var/lib/postgresql/19/docker` inside the volume mounted at `/var/lib/postgresql`. The retained legacy `memi-db` volume is a rollback snapshot, not the current backup source.
 
-Everything Memi stores, including attachments, is in PostgreSQL. The data lives in the named volume `memi-db-pg19`.
+Everything Memi stores is in PostgreSQL, in the named volume `memi-db-pg19`, except image bytes when [SeaweedFS storage](#optional-image-storage-in-seaweedfs) is enabled. In that case back up the SeaweedFS bucket on the same schedule as the database and restore both together: a database restored without its objects lists the images, but downloading them returns "not found".
 
 Option A: volume backups. In Dokploy, configure a backup for the `memi-db-pg19` volume (Volume Backups) with a schedule and an S3-compatible destination.
 

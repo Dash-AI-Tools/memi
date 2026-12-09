@@ -66,3 +66,37 @@ func TestOverrides(t *testing.T) {
 		t.Fatalf("%+v", c)
 	}
 }
+
+func TestS3(t *testing.T) {
+	base := map[string]string{"DATABASE_URL": "postgres://x"}
+	with := func(kv ...string) map[string]string {
+		m := map[string]string{}
+		for k, v := range base {
+			m[k] = v
+		}
+		for i := 0; i < len(kv); i += 2 {
+			m[kv[i]] = kv[i+1]
+		}
+		return m
+	}
+	c, err := Load(env(base))
+	if err != nil || c.S3.Enabled() {
+		t.Fatalf("unset: %+v %v", c.S3, err)
+	}
+	c, err = Load(env(with("MEMI_S3_ENDPOINT", "http://seaweedfs:8333/", "MEMI_S3_BUCKET", "memi",
+		"MEMI_S3_ACCESS_KEY", "ak", "MEMI_S3_SECRET_KEY", "sk")))
+	if err != nil || !c.S3.Enabled() || c.S3.Endpoint != "http://seaweedfs:8333" || c.S3.Region != "us-east-1" {
+		t.Fatalf("all set: %+v %v", c.S3, err)
+	}
+	_, err = Load(env(with("MEMI_S3_ENDPOINT", "http://seaweedfs:8333", "MEMI_S3_ACCESS_KEY", "ak")))
+	if err == nil || !strings.Contains(err.Error(), "MEMI_S3_BUCKET") || !strings.Contains(err.Error(), "MEMI_S3_SECRET_KEY") ||
+		strings.Contains(err.Error(), "MEMI_S3_ENDPOINT:") {
+		t.Fatalf("partial: %v", err)
+	}
+	for _, ep := range []string{"seaweedfs:8333", "ftp://x", "http://x/bucket"} {
+		_, err = Load(env(with("MEMI_S3_ENDPOINT", ep, "MEMI_S3_BUCKET", "memi", "MEMI_S3_ACCESS_KEY", "ak", "MEMI_S3_SECRET_KEY", "sk")))
+		if err == nil || !strings.Contains(err.Error(), "MEMI_S3_ENDPOINT") {
+			t.Errorf("endpoint %q: %v", ep, err)
+		}
+	}
+}

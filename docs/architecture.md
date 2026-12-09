@@ -33,7 +33,8 @@ flowchart LR
 | Layer | Choice | Notes |
 | --- | --- | --- |
 | Language | Go 1.26+ | Standard library `net/http` routing (method + path patterns), `html/template`, `log/slog`, `embed`. |
-| Database | PostgreSQL 19 | The only stateful dependency. Holds data, the full-text index and attachment bytes. |
+| Database | PostgreSQL 19 | The main stateful dependency. Holds data, the full-text index and attachment bytes (except images when object storage is enabled). |
+| Object storage (optional) | SeaweedFS S3 gateway via [minio-go](https://github.com/minio/minio-go) | Private bucket for new image attachments when `MEMI_S3_*` is set. Never exposed to clients. |
 | DB driver | [pgx v5](https://github.com/jackc/pgx) (`pgxpool`) | Plain SQL, no ORM. Every value is a bound parameter. |
 | MCP | [modelcontextprotocol/go-sdk](https://github.com/modelcontextprotocol/go-sdk) | Stateless Streamable HTTP; tool input schemas are generated from Go structs. |
 | Passwords | `golang.org/x/crypto/bcrypt` | Cost 12. |
@@ -43,7 +44,7 @@ flowchart LR
 | CI | GitHub Actions | gofmt, `go vet`, `go test -race` against Postgres; pushes images to GHCR on `main` and tags. |
 | Specs | [OpenSpec](https://github.com/Fission-AI/OpenSpec) | Requirements per capability in `openspec/specs/`, changes in `openspec/changes/`. |
 
-Three direct Go dependencies: pgx, the MCP SDK and `x/crypto`. There is no cache, queue, object store or external auth provider.
+Four direct Go dependencies: pgx, the MCP SDK, `x/crypto` and minio-go (only used when object storage is configured). There is no cache, queue or external auth provider.
 
 ## Packages
 
@@ -83,7 +84,7 @@ Each method authorizes first (token scope, then the actor's role in the collecti
 | Types | `types.go`, `typedefs.go` | Per-collection entry types with typed fields (text, number, money, date, datetime, boolean, select, multiselect, person, url) and an optional date field. |
 | Entries | `entries.go`, `validate.go` | Create, update (merge semantics), delete; coercion of field values; person references (`me`, email, name, id); the primary date (`at`). |
 | Notes and assignees | `annotations.go`, `assignees.go` | Attributed notes appended to entries; assignee sets of people and agents, cleaned up when tokens are revoked or members leave. |
-| Attachments | `attachments.go` | Files stored as `bytea`, content-type sniffing, size and count limits. |
+| Attachments | `attachments.go`, `objects.go` | Content-type sniffing, size and count limits; bytes in `bytea` or, for raster images when an `ObjectStore` is configured, in the bucket; background purge of deleted objects. |
 | Querying | `filter.go`, `ranges.go`, `aggregate.go` | The shared filter model compiled to parameterized SQL; relative date ranges in the collection's timezone; count, sum, avg, min, max with grouping. |
 | Dashboards | `dashboards.go`, `viewdefs.go` | Saved views (list, table, metric, breakdown) over filters, plus dashboard-wide overrides. |
 
@@ -114,7 +115,7 @@ erDiagram
 
 - **entries** keep the title, body, tags and a `data` JSONB object with the type's field values. `at` is the primary date: the type's date field when it has one, otherwise creation time. A generated `tsvector` column (title and tags weighted A, body B, text fields C, `simple` configuration) backs full-text search; GIN indexes cover the search vector, tags and `data`.
 - **Attribution** is on every write: `created_by` (the user) plus `token_id` and `created_via` (the token name, or `web`). Revoking a token keeps the stored name, so old entries still read "by Luis via Grok on phone".
-- **Attachments** live in the database, so one `pg_dump` is a complete backup.
+- **Attachments** live in the database, so one `pg_dump` is a complete backup, unless object storage is enabled: then new raster images keep only metadata and a `storage_key` in `attachments` (a check constraint allows exactly one of `content` and `storage_key`). An `AFTER DELETE` trigger queues each removed key in `attachment_object_deletions`, which covers cascades from entries and collections; `memi serve` deletes queued objects in the background (`FOR UPDATE SKIP LOCKED`, safe with several instances).
 - **Times** are stored as `timestamptz` (UTC). Each collection has an IANA timezone and an ISO 4217 currency; "today", "this week" and date-only values are interpreted in that timezone.
 
 Migrations are plain SQL files embedded in the binary (`internal/db/migrations/NNNN_name.sql`). `memi serve` applies pending ones at start-up, one transaction per file, under a PostgreSQL advisory lock so concurrent instances do not race. `memi migrate` runs them on their own.
@@ -156,7 +157,8 @@ flowchart LR
 - The image is a single static binary; the container health check runs `memi healthcheck`, which calls `/healthz`.
 - `docker-compose.yml` binds no host ports (the proxy routes to service `memi` on 8080); `docker-compose.override.yml` publishes 8080 for local use.
 - Scale: one instance is the expected setup for a household or small team. More instances work against the same database (stateless MCP, sessions in Postgres, migrations under a lock); only the login throttle is per instance.
-- Backups: back up the live `memi-db-pg19` volume or run `pg_dump`. See [dokploy.md](dokploy.md).
+- Backups: back up the live `memi-db-pg19` volume or run `pg_dump`, plus the SeaweedFS bucket when object storage is enabled. See [dokploy.md](dokploy.md).
+- Object storage (optional): Memi reaches the SeaweedFS S3 gateway over the internal network with a bucket-scoped key. Uploads write the object before committing the row; an outage makes image uploads and downloads return 503 without affecting anything else. See [dokploy.md](dokploy.md#optional-image-storage-in-seaweedfs).
 
 PostgreSQL 19 mounts `memi-db-pg19` at `/var/lib/postgresql` and uses the image's version-specific PGDATA. The legacy `memi-db` volume remains read-only at `/legacy-data`; a Compose startup guard requires a verified restore acknowledgement when legacy data is present. See [the major-version upgrade procedure](postgres-upgrade.md). Application migrations and pgx connections retain their existing ownership.
 
@@ -170,7 +172,7 @@ PostgreSQL 19 mounts `memi-db-pg19` at `/var/lib/postgresql` and uses the image'
 ## Key decisions
 
 - **One domain layer, three thin adapters.** Agents, scripts and people get identical rules and errors; adding an interface does not duplicate logic.
-- **Postgres for everything.** Search, JSONB fields, files and sessions in one database keep operations to a single backup and no extra services.
+- **Postgres for everything, with one opt-in exception.** Search, JSONB fields, files and sessions in one database keep operations to a single backup and no extra services. Operators who prefer to keep image bytes out of the database can enable SeaweedFS storage; Memi still owns the metadata and every access check, and serves images through its own URLs.
 - **Typed entries, user-defined types.** Agents get a schema to aim at (and errors that name the valid fields) without a fixed product schema.
 - **Attribution everywhere.** Every entry and note records the person and the agent, because a shared memory is only trusted if you can see who said what.
 - **Stateless MCP.** No session affinity, simple restarts and deploys.

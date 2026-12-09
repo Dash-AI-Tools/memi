@@ -47,7 +47,7 @@ Memi gives all of them one shared place to remember things:
 **Memory**
 - **Typed entries.** Built in: note, event, reminder, task, goal, expense, debt. Add your own types with typed fields (text, number, money, date, datetime, boolean, select, multiselect, person, url).
 - **Notes and assignments.** People and agents append any number of attributed notes to an entry. An entry can be assigned to members, agents (API tokens) or both, and filtered by assignee ("me", "agent:me", "nobody").
-- **Attachments.** Receipts, photos and PDFs live in PostgreSQL next to the entry, so one database backup captures everything.
+- **Attachments.** Receipts, photos and PDFs live in PostgreSQL next to the entry, so one database backup captures everything. Optionally, new images can go to a private SeaweedFS bucket instead; Memi keeps the metadata and the access checks.
 - **Search and answers.** Full-text search plus structured filters (type, tags, author, assignee, date ranges, field conditions) and aggregation (count, sum, avg, min, max, grouped).
 
 **Sharing**
@@ -186,6 +186,8 @@ Memi is configured with environment variables. With the provided compose file yo
 | `MEMI_DEFAULT_CURRENCY` | `USD` | ISO 4217 code for new collections (for example `EUR`). |
 | `MEMI_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. |
 | `MEMI_TRUST_PROXY` | `true` | Use the last `X-Forwarded-For` address (the one added by your reverse proxy) as the client address (login throttling, logs). Set `false` if Memi is exposed directly rather than behind a proxy. |
+| `MEMI_S3_ENDPOINT`, `MEMI_S3_BUCKET`, `MEMI_S3_ACCESS_KEY`, `MEMI_S3_SECRET_KEY` | none | Optional. Store new image attachments in a private SeaweedFS (S3) bucket. Set all four or none; the endpoint is the S3 gateway URL, such as `http://seaweedfs:8333`. See [docs/dokploy.md](docs/dokploy.md#optional-image-storage-in-seaweedfs). |
+| `MEMI_S3_REGION` | `us-east-1` | Region used to sign S3 requests. |
 | `MEMI_IMAGE` | `memi:local` | Image name used by the compose file. Set to `ghcr.io/dash-ai-tools/memi:latest` for the prebuilt image. |
 
 Invalid values stop startup with a message naming the variable. Database migrations run automatically at startup.
@@ -202,7 +204,7 @@ Existing PostgreSQL 17 installations must follow the [PostgreSQL 19 upgrade guid
 - After you and your household have signed up, set `MEMI_ALLOW_SIGNUP=false` and redeploy. People can still join through invite links.
 - Run Memi behind HTTPS (Dokploy and most reverse proxies do this for you) because tokens and passwords travel in headers and forms.
 - Login throttling is in memory and per instance. It resets on restart.
-- Backups: everything, including attachments, lives in PostgreSQL (volume `memi-db-pg19` in the compose file). A regular Postgres backup is a complete backup. See [docs/dokploy.md](docs/dokploy.md) for `pg_dump` examples.
+- Backups: everything, including attachments, lives in PostgreSQL (volume `memi-db-pg19` in the compose file). A regular Postgres backup is a complete backup, unless SeaweedFS image storage is enabled; then back up the bucket too. See [docs/dokploy.md](docs/dokploy.md) for `pg_dump` examples.
 
 ## REST API
 

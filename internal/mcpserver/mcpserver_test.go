@@ -12,6 +12,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/Dash-AI-Tools/memi/internal/core"
+	"github.com/Dash-AI-Tools/memi/internal/objectstore/objectstoretest"
 	"github.com/Dash-AI-Tools/memi/internal/testdb"
 )
 
@@ -25,11 +26,14 @@ type env struct {
 	wtoken core.Actor
 }
 
-func newEnv(t *testing.T) *env {
+func newEnv(t *testing.T) *env { return newEnvStore(t, nil) }
+
+// newEnvStore is newEnv with image attachments in an object store.
+func newEnvStore(t *testing.T, store core.ObjectStore) *env {
 	t.Helper()
 	pool, _ := testdb.New(t)
 	svc := core.NewService(pool, core.Config{DefaultTimezone: "Europe/Madrid", DefaultCurrency: "EUR",
-		MaxUploadBytes: 1 << 20, BaseURL: "http://memi.test", AllowSignup: true, BcryptCost: 4})
+		MaxUploadBytes: 1 << 20, BaseURL: "http://memi.test", AllowSignup: true, BcryptCost: 4, Objects: store})
 	u, err := svc.Register(context.Background(), core.RegisterInput{Name: "Ana", Email: "ana@example.com", Password: "correct horse battery"})
 	if err != nil {
 		t.Fatal(err)
@@ -147,7 +151,7 @@ func TestToolsListAndInstructions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"whoami", "list_collections", "list_types", "save_type", "remember", "search", "get_entry", "update_entry",
+	want := []string{"whoami", "list_collections", "create_collection", "list_types", "save_type", "remember", "search", "get_entry", "update_entry",
 		"delete_entry", "attach_file", "annotate", "delete_annotation", "aggregate", "list_dashboards", "get_dashboard", "save_dashboard"}
 	got := map[string]*mcp.Tool{}
 	for _, tool := range res.Tools {
@@ -467,5 +471,108 @@ func TestAnnotateAndAssign(t *testing.T) {
 	ok(t, call(t, cs, "get_entry", map[string]any{"id": made.ID}), &got)
 	if got.AnnotationCount != 1 {
 		t.Errorf("after delete = %d", got.AnnotationCount)
+	}
+}
+
+func TestCreateCollection(t *testing.T) {
+	e := newEnv(t)
+	cs := e.connect(e.write)
+	var before whoamiOut
+	ok(t, call(t, cs, "whoami", nil), &before)
+
+	res := call(t, cs, "create_collection", map[string]any{"name": "Family trip", "description": "Summer 2027"})
+	var c collectionOut
+	ok(t, res, &c)
+	if c.ID == "" || c.Slug != "family-trip" || c.Role != "owner" || c.Timezone != "Europe/Madrid" ||
+		c.Currency != "EUR" || c.Description != "Summer 2027" || c.Personal {
+		t.Fatalf("create_collection = %+v", c)
+	}
+	if !strings.Contains(text(res), "family-trip") {
+		t.Errorf("text = %s", text(res))
+	}
+
+	var cols collectionsOut
+	ok(t, call(t, cs, "list_collections", nil), &cols)
+	found := false
+	for _, col := range cols.Collections {
+		found = found || col.ID == c.ID
+	}
+	if !found {
+		t.Fatalf("new collection not listed: %+v", cols)
+	}
+	var types typesOut
+	ok(t, call(t, cs, "list_types", map[string]any{"collection": c.Slug}), &types)
+	if len(types.Types) == 0 {
+		t.Error("new collection has no built-in types")
+	}
+	var dash dashboardsOut
+	ok(t, call(t, cs, "list_dashboards", map[string]any{"collection": c.Slug}), &dash)
+	if len(dash.Dashboards) != 1 || dash.Dashboards[0].Name != "Overview" {
+		t.Errorf("dashboards = %+v", dash.Dashboards)
+	}
+	var ty typeOut
+	ok(t, call(t, cs, "save_type", map[string]any{"collection": c.Slug, "key": "flight", "name": "Flight",
+		"fields": []map[string]any{{"key": "number", "kind": "text"}}}), &ty)
+
+	var after whoamiOut
+	ok(t, call(t, cs, "whoami", nil), &after)
+	if after.DefaultCollection != before.DefaultCollection {
+		t.Errorf("default collection changed: %s -> %s", before.DefaultCollection, after.DefaultCollection)
+	}
+
+	// Explicit settings and slug uniqueness.
+	ok(t, call(t, cs, "create_collection", map[string]any{"name": "Family trip", "timezone": "America/New_York", "currency": "usd"}), &c)
+	if c.Slug != "family-trip-2" || c.Timezone != "America/New_York" || c.Currency != "USD" {
+		t.Errorf("second collection = %+v", c)
+	}
+
+	r := call(t, cs, "create_collection", map[string]any{"name": "  ", "timezone": "Mars/Base", "currency": "EURO"})
+	if !r.IsError || !strings.Contains(text(r), "name") || !strings.Contains(text(r), "timezone") || !strings.Contains(text(r), "currency") {
+		t.Errorf("validation error = %s", text(r))
+	}
+	r = call(t, e.connect(e.read), "create_collection", map[string]any{"name": "Nope"})
+	if !r.IsError || !strings.Contains(text(r), "read-only") {
+		t.Errorf("read token error = %s", text(r))
+	}
+	ok(t, call(t, cs, "list_collections", nil), &cols)
+	if len(cols.Collections) != 3 { // personal + two created
+		t.Errorf("collections after failures = %d", len(cols.Collections))
+	}
+}
+
+func TestAttachImageToObjectStorage(t *testing.T) {
+	st := objectstoretest.New()
+	e := newEnvStore(t, st)
+	cs := e.connect(e.write)
+	var ent entryOut
+	ok(t, call(t, cs, "remember", map[string]any{"type": "note", "title": "Whiteboard"}), &ent)
+	img := []byte("\xff\xd8\xff\xe0 fake jpeg bytes")
+	res := call(t, cs, "attach_file", map[string]any{"entry_id": ent.ID, "filename": "board.jpg",
+		"content_base64": base64.StdEncoding.EncodeToString(img)})
+	var att attachmentOut
+	ok(t, res, &att)
+	if att.ContentType != "image/jpeg" || att.SizeBytes != int64(len(img)) || att.URL != "http://memi.test/files/"+att.ID || st.Len() != 1 {
+		t.Fatalf("attach = %+v, objects %d", att, st.Len())
+	}
+	get := call(t, cs, "get_entry", map[string]any{"id": ent.ID})
+	var got entryOut
+	ok(t, get, &got)
+	if len(got.Attachments) != 1 || got.Attachments[0].URL != att.URL {
+		t.Fatalf("get_entry = %+v", got.Attachments)
+	}
+	b, _ := json.Marshal(get.StructuredContent)
+	if s := string(b) + text(get) + text(res); strings.Contains(s, "attachments/") || strings.Contains(s, "storage") {
+		t.Errorf("storage details leaked: %s", s)
+	}
+
+	st.SetDown(true)
+	r := call(t, cs, "attach_file", map[string]any{"entry_id": ent.ID, "filename": "b.png",
+		"content_base64": base64.StdEncoding.EncodeToString([]byte("\x89PNG\r\n\x1a\nxx"))})
+	if !r.IsError || !strings.Contains(text(r), "temporarily unavailable") {
+		t.Errorf("outage error = %v %s", r.IsError, text(r))
+	}
+	ok(t, call(t, cs, "get_entry", map[string]any{"id": ent.ID}), &got)
+	if got.AttachmentCount != 1 {
+		t.Errorf("attachments after outage = %d", got.AttachmentCount)
 	}
 }

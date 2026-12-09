@@ -81,7 +81,7 @@ type errorDetail struct {
 
 func errorCode(k core.Kind) string {
 	switch k {
-	case core.NotFound, core.Forbidden, core.Validation, core.Unauthorized, core.TooLarge, core.Conflict, core.RateLimited:
+	case core.NotFound, core.Forbidden, core.Validation, core.Unauthorized, core.TooLarge, core.Conflict, core.RateLimited, core.Unavailable:
 		return string(k)
 	}
 	return "internal"

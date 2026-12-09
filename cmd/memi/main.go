@@ -25,6 +25,7 @@ import (
 	"github.com/Dash-AI-Tools/memi/internal/db"
 	"github.com/Dash-AI-Tools/memi/internal/httpapi"
 	"github.com/Dash-AI-Tools/memi/internal/mcpserver"
+	"github.com/Dash-AI-Tools/memi/internal/objectstore"
 	"github.com/Dash-AI-Tools/memi/internal/server"
 	"github.com/Dash-AI-Tools/memi/internal/web"
 )
@@ -103,13 +104,24 @@ func serve() error {
 	if err := db.Migrate(ctx, pool); err != nil {
 		return err
 	}
+	objects, err := newObjectStore(ctx, cfg.S3)
+	if err != nil {
+		return err
+	}
 	svc := core.NewService(pool, core.Config{
 		DefaultTimezone: cfg.DefaultTimezone,
 		DefaultCurrency: cfg.DefaultCurrency,
 		MaxUploadBytes:  cfg.MaxUploadBytes,
 		BaseURL:         cfg.BaseURL,
 		AllowSignup:     cfg.AllowSignup,
+		Objects:         objects,
 	})
+	if objects != nil {
+		go svc.RunObjectPurger(ctx, time.Minute)
+	} else if n, err := svc.CountObjectAttachments(ctx); err == nil && n > 0 {
+		slog.Warn("object storage is not configured but some attachments are stored there; they cannot be downloaded or cleaned up until MEMI_S3_* is set again",
+			"attachments", n)
+	}
 	// Adapters (MCP, REST API) are wired in here as they are implemented.
 	srv := server.New(cfg, svc, server.Handlers{
 		MCP: mcpserver.New(svc, version),
@@ -118,6 +130,28 @@ func serve() error {
 	})
 	slog.Info("memi starting", "version", version)
 	return srv.ListenAndServe(ctx)
+}
+
+// newObjectStore connects image attachment storage when MEMI_S3_* is set and
+// returns nil (PostgreSQL only) otherwise. An unreachable gateway is logged
+// but does not stop startup: only image uploads and downloads need it.
+func newObjectStore(ctx context.Context, s3 config.S3Config) (core.ObjectStore, error) {
+	if !s3.Enabled() {
+		slog.Info("attachment storage: PostgreSQL")
+		return nil, nil
+	}
+	store, err := objectstore.New(objectstore.Config{Endpoint: s3.Endpoint, Bucket: s3.Bucket,
+		AccessKey: s3.AccessKey, SecretKey: s3.SecretKey, Region: s3.Region})
+	if err != nil {
+		return nil, err
+	}
+	slog.Info("attachment storage: images in S3 bucket, other files in PostgreSQL", "endpoint", s3.Endpoint, "bucket", s3.Bucket)
+	checkCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	if err := store.Check(checkCtx); err != nil {
+		slog.Warn("S3 bucket is not reachable; image uploads and downloads will fail until it is", "endpoint", s3.Endpoint, "bucket", s3.Bucket, "err", err)
+	}
+	return store, nil
 }
 
 // healthcheck probes the local server's /healthz; used by the container

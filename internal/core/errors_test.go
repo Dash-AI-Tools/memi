@@ -13,7 +13,7 @@ func TestErrorKindsAndStatus(t *testing.T) {
 		status int
 	}{
 		{NotFound, 404}, {Forbidden, 403}, {Validation, 422}, {Conflict, 409},
-		{Unauthorized, 401}, {TooLarge, 413}, {RateLimited, 429},
+		{Unauthorized, 401}, {TooLarge, 413}, {RateLimited, 429}, {Unavailable, 503},
 	}
 	for _, tt := range tests {
 		err := fmt.Errorf("wrapped: %w", NewError(tt.kind, "boom %d", 1))

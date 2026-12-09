@@ -1,9 +1,13 @@
 package core
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"io/fs"
+	"log/slog"
 	"mime"
 	"net/http"
 	"strings"
@@ -19,7 +23,8 @@ const (
 	maxFilenameRunes       = 120
 )
 
-// Attachment is file metadata; the content is only read by GetAttachmentContent.
+// Attachment is file metadata; the content is only read by GetAttachmentContent,
+// from PostgreSQL or the object store.
 type Attachment struct {
 	ID             string    `json:"id"`
 	EntryID        string    `json:"entry_id"`
@@ -94,7 +99,9 @@ func normalizeContentType(ct string, data []byte) string {
 
 // AddAttachment stores a file on an entry (editor role). Files over
 // Config.MaxUploadBytes are TooLarge; an entry holds at most 20 attachments.
-// An empty contentType is detected from the content.
+// An empty contentType is detected from the content. With an ObjectStore
+// configured, raster images are written there before the row is committed;
+// if the store fails the upload is Unavailable and nothing is created.
 func (s *Service) AddAttachment(ctx context.Context, actor Actor, entryID, filename, contentType string, data []byte) (*Attachment, error) {
 	col, err := s.authorizeEntry(ctx, actor, entryID, RoleEditor)
 	if err != nil {
@@ -108,25 +115,54 @@ func (s *Service) AddAttachment(ctx context.Context, actor Actor, entryID, filen
 	}
 	filename = sanitizeFilename(filename)
 	contentType = normalizeContentType(contentType, data)
-	var id string
-	err = s.inTx(ctx, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `SELECT 1 FROM entries WHERE id = $1 FOR UPDATE`, entryID); err != nil {
-			return err
-		}
+	checkLimit := func(q querier) error {
 		var n int
-		if err := tx.QueryRow(ctx, `SELECT count(*) FROM attachments WHERE entry_id = $1`, entryID).Scan(&n); err != nil {
+		if err := q.QueryRow(ctx, `SELECT count(*) FROM attachments WHERE entry_id = $1`, entryID).Scan(&n); err != nil {
 			return err
 		}
 		if n >= maxAttachmentsPerEntry {
 			return NewValidation(fmt.Sprintf("an entry can have at most %d attachments", maxAttachmentsPerEntry),
 				map[string]string{"attachments": "limit reached; delete one first"})
 		}
-		return tx.QueryRow(ctx, `
-			INSERT INTO attachments (entry_id, collection_id, filename, content_type, size_bytes, content, created_by)
-			VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-			entryID, col.ID, filename, contentType, len(data), data, actor.UserID).Scan(&id)
+		return nil
+	}
+
+	id := newUUID()
+	var key string
+	content := data
+	if s.storesInObjects(contentType) {
+		// Check the limit before writing an object; the transaction below
+		// checks again under the entry lock.
+		if err := checkLimit(s.pool); err != nil {
+			return nil, err
+		}
+		key, content = objectKey(col.ID, id), nil
+		if err := s.cfg.Objects.Put(ctx, key, contentType, data); err != nil {
+			slog.Error("store attachment object", "key", key, "err", err)
+			return nil, errStorageUnavailable()
+		}
+	}
+	err = s.inTx(ctx, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT 1 FROM entries WHERE id = $1 FOR UPDATE`, entryID); err != nil {
+			return err
+		}
+		if err := checkLimit(tx); err != nil {
+			return err
+		}
+		var storageKey *string
+		if key != "" {
+			storageKey = &key
+		}
+		_, err := tx.Exec(ctx, `
+			INSERT INTO attachments (id, entry_id, collection_id, filename, content_type, size_bytes, content, storage_key, created_by)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+			id, entryID, col.ID, filename, contentType, len(data), content, storageKey, actor.UserID)
+		return err
 	})
 	if err != nil {
+		if key != "" {
+			s.queueObjectDeletion(context.WithoutCancel(ctx), key)
+		}
 		return nil, err
 	}
 	a, _, err := s.scanAttachment(s.pool.QueryRow(ctx, `SELECT `+attachmentCols+`
@@ -183,32 +219,55 @@ func (s *Service) attachmentCollection(ctx context.Context, actor Actor, id stri
 	return nil
 }
 
-// GetAttachmentContent returns the attachment metadata and its bytes (any
-// member of the entry's collection). Non-members get NotFound.
-func (s *Service) GetAttachmentContent(ctx context.Context, actor Actor, id string) (*Attachment, []byte, error) {
+// GetAttachmentContent returns the attachment metadata and a reader over its
+// bytes (any member of the entry's collection); the caller closes it.
+// Non-members get NotFound before any content is read. Bytes in the object
+// store are Unavailable while the store is down or not configured.
+func (s *Service) GetAttachmentContent(ctx context.Context, actor Actor, id string) (*Attachment, io.ReadCloser, error) {
 	if err := s.attachmentCollection(ctx, actor, id, RoleViewer); err != nil {
 		return nil, nil, err
 	}
 	var content []byte
-	row := s.pool.QueryRow(ctx, `SELECT `+attachmentCols+`, a.content
+	var key string
+	row := s.pool.QueryRow(ctx, `SELECT `+attachmentCols+`, a.content, coalesce(a.storage_key, '')
 		FROM attachments a LEFT JOIN users u ON u.id = a.created_by WHERE a.id = $1`, id)
 	a := &Attachment{}
 	var cid string
-	if err := row.Scan(&a.ID, &a.EntryID, &cid, &a.Filename, &a.ContentType, &a.SizeBytes, &a.UploadedBy, &a.UploadedByName, &a.CreatedAt, &content); err != nil {
+	if err := row.Scan(&a.ID, &a.EntryID, &cid, &a.Filename, &a.ContentType, &a.SizeBytes, &a.UploadedBy, &a.UploadedByName, &a.CreatedAt, &content, &key); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil, NewError(NotFound, "attachment not found")
 		}
 		return nil, nil, err
 	}
 	a.URL = s.AttachmentURL(a.ID)
-	return a, content, nil
+	if key == "" {
+		return a, io.NopCloser(bytes.NewReader(content)), nil
+	}
+	if s.cfg.Objects == nil {
+		slog.Error("attachment is in object storage but MEMI_S3_* is not configured", "attachment", a.ID)
+		return nil, nil, errStorageUnavailable()
+	}
+	body, err := s.cfg.Objects.Get(ctx, key)
+	if errors.Is(err, fs.ErrNotExist) {
+		slog.Error("attachment object is missing", "attachment", a.ID, "key", key)
+		return nil, nil, NewError(NotFound, "attachment content not found; it may have been lost from file storage")
+	}
+	if err != nil {
+		slog.Error("read attachment object", "attachment", a.ID, "key", key, "err", err)
+		return nil, nil, errStorageUnavailable()
+	}
+	return a, body, nil
 }
 
-// DeleteAttachment removes an attachment (editor role).
+// DeleteAttachment removes an attachment (editor role). An object-store copy
+// is queued for deletion by the database and removed in the background.
 func (s *Service) DeleteAttachment(ctx context.Context, actor Actor, id string) error {
 	if err := s.attachmentCollection(ctx, actor, id, RoleEditor); err != nil {
 		return err
 	}
-	_, err := s.pool.Exec(ctx, `DELETE FROM attachments WHERE id = $1`, id)
-	return err
+	if _, err := s.pool.Exec(ctx, `DELETE FROM attachments WHERE id = $1`, id); err != nil {
+		return err
+	}
+	s.nudgePurge()
+	return nil
 }

@@ -10,10 +10,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/textproto"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/Dash-AI-Tools/memi/internal/core"
+	"github.com/Dash-AI-Tools/memi/internal/objectstore/objectstoretest"
 	"github.com/Dash-AI-Tools/memi/internal/testdb"
 )
 
@@ -24,11 +26,14 @@ type env struct {
 	read  string
 }
 
-func newEnv(t *testing.T) *env {
+func newEnv(t *testing.T) *env { return newEnvStore(t, nil) }
+
+// newEnvStore is newEnv with image attachments in an object store.
+func newEnvStore(t *testing.T, store core.ObjectStore) *env {
 	t.Helper()
 	pool, _ := testdb.New(t)
 	svc := core.NewService(pool, core.Config{DefaultTimezone: "Europe/Madrid", DefaultCurrency: "EUR",
-		MaxUploadBytes: 1 << 20, BaseURL: "http://memi.test", AllowSignup: true, BcryptCost: 4})
+		MaxUploadBytes: 1 << 20, BaseURL: "http://memi.test", AllowSignup: true, BcryptCost: 4, Objects: store})
 	u, err := svc.Register(context.Background(), core.RegisterInput{Name: "Ana", Email: "ana@example.com", Password: "correct horse battery"})
 	if err != nil {
 		t.Fatal(err)
@@ -269,6 +274,40 @@ func TestAttachments(t *testing.T) {
 		t.Errorf("attachments = %v", got["attachments"])
 	}
 	errOf(t, e.do("GET", "/api/v1/attachments/not-a-uuid", e.write, nil), 404, "not_found")
+}
+
+func TestAttachmentsInObjectStorage(t *testing.T) {
+	st := objectstoretest.New()
+	e := newEnvStore(t, st)
+	ent := decode(t, e.json("POST", "/api/v1/entries", e.write, map[string]any{"type": "note", "title": "Photo"}), 201)
+	id := ent["id"].(string)
+	img := []byte("\x89PNG\r\n\x1a\nimage bytes")
+	att := decode(t, upload(t, e, e.write, id, "file", "pic.png", "image/png", img), 201)
+	if st.Len() != 1 {
+		t.Fatalf("objects = %d", st.Len())
+	}
+	for k := range att {
+		if strings.Contains(k, "storage") || strings.Contains(k, "key") {
+			t.Errorf("attachment exposes %s: %v", k, att)
+		}
+	}
+	rec := e.do("GET", "/api/v1/attachments/"+att["id"].(string), e.read, nil)
+	if rec.Code != 200 || !bytes.Equal(rec.Body.Bytes(), img) || rec.Header().Get("Content-Length") != strconv.Itoa(len(img)) ||
+		!strings.HasPrefix(rec.Header().Get("Content-Disposition"), "inline") || rec.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("download %d %v", rec.Code, rec.Header())
+	}
+	html := decode(t, upload(t, e, e.write, id, "file", "x.html", "text/html", []byte("<script>alert(1)</script>")), 201)
+	if cd := e.do("GET", "/api/v1/attachments/"+html["id"].(string), e.write, nil).Header().Get("Content-Disposition"); !strings.HasPrefix(cd, "attachment") {
+		t.Errorf("html disposition %q", cd)
+	}
+
+	st.SetDown(true)
+	errOf(t, e.do("GET", "/api/v1/attachments/"+att["id"].(string), e.write, nil), 503, "unavailable")
+	errOf(t, upload(t, e, e.write, id, "file", "new.png", "image/png", img), 503, "unavailable")
+	got := decode(t, e.do("GET", "/api/v1/entries/"+id, e.read, nil), 200)
+	if len(got["attachments"].([]any)) != 2 {
+		t.Errorf("attachments during outage = %v", got["attachments"])
+	}
 }
 
 func TestAggregate(t *testing.T) {

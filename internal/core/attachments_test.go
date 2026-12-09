@@ -3,8 +3,12 @@ package core
 import (
 	"bytes"
 	"context"
+	"io"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/Dash-AI-Tools/memi/internal/objectstore/objectstoretest"
 )
 
 var pngHeader = []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00")
@@ -28,8 +32,10 @@ func TestAttachmentLifecycle(t *testing.T) {
 	if len(list) != 1 || list[0].ID != a.ID {
 		t.Fatalf("%+v", list)
 	}
-	meta, data, err := f.s.GetAttachmentContent(f.ctx, f.ana, a.ID)
+	meta, body, err := f.s.GetAttachmentContent(f.ctx, f.ana, a.ID)
 	mustOK(t, err)
+	data, _ := io.ReadAll(body)
+	_ = body.Close()
 	if !bytes.Equal(data, pngHeader) || meta.ContentType != "image/png" {
 		t.Fatal("content mismatch")
 	}
@@ -135,5 +141,249 @@ func TestSanitizeFilenameAndType(t *testing.T) {
 	}
 	if got := normalizeContentType("application/octet-stream", []byte("%PDF-1.4 ...")); got != "application/pdf" {
 		t.Error(got)
+	}
+}
+
+func withStore(f *fixture) *objectstoretest.Memory {
+	st := objectstoretest.New()
+	f.s.cfg.Objects = st
+	return st
+}
+
+func storageKey(t *testing.T, f *fixture, id string) string {
+	t.Helper()
+	var key *string
+	var hasContent bool
+	mustOK(t, f.s.pool.QueryRow(f.ctx, `SELECT storage_key, content IS NOT NULL FROM attachments WHERE id = $1`, id).Scan(&key, &hasContent))
+	if key == nil {
+		if !hasContent {
+			t.Fatal("row has neither content nor storage key")
+		}
+		return ""
+	}
+	if hasContent {
+		t.Fatal("row has both content and storage key")
+	}
+	return *key
+}
+
+func readAll(t *testing.T, f *fixture, actor Actor, id string) []byte {
+	t.Helper()
+	_, body, err := f.s.GetAttachmentContent(f.ctx, actor, id)
+	mustOK(t, err)
+	defer body.Close()
+	b, err := io.ReadAll(body)
+	mustOK(t, err)
+	return b
+}
+
+func queued(t *testing.T, f *fixture) int {
+	t.Helper()
+	var n int
+	mustOK(t, f.s.pool.QueryRow(f.ctx, `SELECT count(*) FROM attachment_object_deletions`).Scan(&n))
+	return n
+}
+
+func TestObjectStorageRouting(t *testing.T) {
+	f := newFixture(t)
+	st := withStore(f)
+	e := f.add(f.ana, CreateEntryInput{Type: "note", Title: "n"})
+	agent := f.tokenActor(f.ana, "claude", ScopeWrite)
+
+	jpeg := append([]byte("\xff\xd8\xff\xe0"), make([]byte, 32)...)
+	img, err := f.s.AddAttachment(f.ctx, agent, e.ID, "photo.jpg", "image/jpeg", jpeg)
+	mustOK(t, err)
+	key := storageKey(t, f, img.ID)
+	if key != "attachments/"+f.casa.ID+"/"+img.ID || st.Len() != 1 || img.SizeBytes != int64(len(jpeg)) ||
+		img.URL != "http://memi.test/files/"+img.ID || img.ContentType != "image/jpeg" {
+		t.Fatalf("image not stored as an object: key %q, %d objects, %+v", key, st.Len(), img)
+	}
+	if !bytes.Equal(readAll(t, f, f.luis, img.ID), jpeg) {
+		t.Fatal("object content mismatch")
+	}
+	// Sniffed type counts too.
+	sniffed, err := f.s.AddAttachment(f.ctx, f.ana, e.ID, "scan", "", pngHeader)
+	mustOK(t, err)
+	if storageKey(t, f, sniffed.ID) == "" {
+		t.Error("sniffed PNG stayed in PostgreSQL")
+	}
+	for _, c := range []struct{ name, ct string }{{"r.pdf", "application/pdf"}, {"logo.svg", "image/svg+xml"}, {"a.txt", "text/plain"}} {
+		a, err := f.s.AddAttachment(f.ctx, f.ana, e.ID, c.name, c.ct, []byte("<svg></svg> %PDF text"))
+		mustOK(t, err)
+		if storageKey(t, f, a.ID) != "" {
+			t.Errorf("%s went to object storage", c.ct)
+		}
+	}
+	if st.Len() != 2 {
+		t.Fatalf("objects = %d", st.Len())
+	}
+
+	// Without a store, images stay in PostgreSQL.
+	f.s.cfg.Objects = nil
+	pg, err := f.s.AddAttachment(f.ctx, f.ana, e.ID, "p.png", "image/png", pngHeader)
+	mustOK(t, err)
+	if storageKey(t, f, pg.ID) != "" {
+		t.Error("image stored as object without a store")
+	}
+}
+
+func TestObjectStorageRejectsBeforeWriting(t *testing.T) {
+	f := newFixture(t)
+	st := withStore(f)
+	f.s.cfg.MaxUploadBytes = 100
+	e := f.add(f.ana, CreateEntryInput{Type: "note", Title: "n"})
+	_, err := f.s.AddAttachment(f.ctx, f.ana, e.ID, "big.png", "image/png", make([]byte, 101))
+	mustKind(t, err, TooLarge)
+	ro := f.tokenActor(f.ana, "ro", ScopeRead)
+	_, err = f.s.AddAttachment(f.ctx, ro, e.ID, "p.png", "image/png", pngHeader)
+	mustKind(t, err, Forbidden)
+	_, err = f.s.AddAttachment(f.ctx, f.eve, e.ID, "p.png", "image/png", pngHeader)
+	mustKind(t, err, NotFound)
+	for i := 0; i < 20; i++ {
+		_, err = f.s.AddAttachment(f.ctx, f.ana, e.ID, "f.txt", "text/plain", []byte("x"))
+		mustOK(t, err)
+	}
+	_, err = f.s.AddAttachment(f.ctx, f.ana, e.ID, "21.png", "image/png", pngHeader)
+	fieldErr(t, err, "attachments")
+	if st.Len() != 0 {
+		t.Fatalf("rejected uploads wrote %d objects", st.Len())
+	}
+}
+
+func TestObjectStorageOutage(t *testing.T) {
+	f := newFixture(t)
+	st := withStore(f)
+	e := f.add(f.ana, CreateEntryInput{Type: "note", Title: "n"})
+	stored, err := f.s.AddAttachment(f.ctx, f.ana, e.ID, "ok.png", "image/png", pngHeader)
+	mustOK(t, err)
+	pdf, err := f.s.AddAttachment(f.ctx, f.ana, e.ID, "r.pdf", "application/pdf", []byte("%PDF-1.4"))
+	mustOK(t, err)
+
+	st.SetDown(true)
+	_, err = f.s.AddAttachment(f.ctx, f.ana, e.ID, "new.png", "image/png", pngHeader)
+	mustKind(t, err, Unavailable)
+	if !strings.Contains(err.Error(), "try again") {
+		t.Errorf("message = %v", err)
+	}
+	list, err := f.s.ListAttachments(f.ctx, f.ana, e.ID)
+	mustOK(t, err)
+	if len(list) != 2 {
+		t.Fatalf("an attachment was created during the outage: %d", len(list))
+	}
+	got, err := f.s.GetEntry(f.ctx, f.ana, e.ID)
+	mustOK(t, err)
+	if got.AttachmentCount != 2 {
+		t.Fatalf("entry read during outage: %+v", got)
+	}
+	_, _, err = f.s.GetAttachmentContent(f.ctx, f.ana, stored.ID)
+	mustKind(t, err, Unavailable)
+	if string(readAll(t, f, f.ana, pdf.ID)) != "%PDF-1.4" {
+		t.Error("PostgreSQL attachment unreadable during outage")
+	}
+	// Non-members are refused before the store is touched.
+	before := st.Gets()
+	_, _, err = f.s.GetAttachmentContent(f.ctx, f.eve, stored.ID)
+	mustKind(t, err, NotFound)
+	if st.Gets() != before {
+		t.Error("store was read for a non-member")
+	}
+
+	// Storage switched off while object rows exist.
+	st.SetDown(false)
+	f.s.cfg.Objects = nil
+	_, _, err = f.s.GetAttachmentContent(f.ctx, f.ana, stored.ID)
+	mustKind(t, err, Unavailable)
+	f.s.cfg.Objects = st
+
+	// A lost object is reported as missing, not as an outage.
+	st.Lose(storageKey(t, f, stored.ID))
+	_, _, err = f.s.GetAttachmentContent(f.ctx, f.ana, stored.ID)
+	mustKind(t, err, NotFound)
+}
+
+func TestObjectStorageCommitFailureQueuesKey(t *testing.T) {
+	f := newFixture(t)
+	st := withStore(f)
+	e := f.add(f.ana, CreateEntryInput{Type: "note", Title: "n"})
+	// Make the insert fail after the object was written.
+	_, err := f.s.pool.Exec(f.ctx, `ALTER TABLE attachments ADD CONSTRAINT test_no_inserts CHECK (filename <> 'fail.png')`)
+	mustOK(t, err)
+	_, err = f.s.AddAttachment(f.ctx, f.ana, e.ID, "fail.png", "image/png", pngHeader)
+	if err == nil {
+		t.Fatal("insert should have failed")
+	}
+	if st.Len() != 1 || queued(t, f) != 1 {
+		t.Fatalf("objects %d, queued %d", st.Len(), queued(t, f))
+	}
+	n, err := f.s.PurgeDeletedObjects(f.ctx, 10)
+	mustOK(t, err)
+	if n != 1 || st.Len() != 0 || queued(t, f) != 0 {
+		t.Fatalf("purge removed %d; objects %d, queued %d", n, st.Len(), queued(t, f))
+	}
+}
+
+func TestPurgeDeletedObjects(t *testing.T) {
+	f := newFixture(t)
+	st := withStore(f)
+	e1 := f.add(f.ana, CreateEntryInput{Type: "note", Title: "1"})
+	e2 := f.add(f.ana, CreateEntryInput{Type: "note", Title: "2"})
+	add := func(entryID string) *Attachment {
+		a, err := f.s.AddAttachment(f.ctx, f.ana, entryID, "p.png", "image/png", pngHeader)
+		mustOK(t, err)
+		return a
+	}
+	direct := add(e1.ID)
+	add(e1.ID)
+	add(e2.ID)
+	add(e2.ID)
+	if st.Len() != 4 {
+		t.Fatalf("objects = %d", st.Len())
+	}
+
+	st.SetDown(true)
+	mustOK(t, f.s.DeleteAttachment(f.ctx, f.ana, direct.ID))
+	mustOK(t, f.s.DeleteEntry(f.ctx, f.ana, e1.ID))
+	if queued(t, f) != 2 {
+		t.Fatalf("queued = %d", queued(t, f))
+	}
+	n, err := f.s.PurgeDeletedObjects(f.ctx, 10)
+	mustOK(t, err)
+	var attempts int
+	var lastErr string
+	mustOK(t, f.s.pool.QueryRow(f.ctx, `SELECT max(attempts), coalesce(max(last_error), '') FROM attachment_object_deletions`).Scan(&attempts, &lastErr))
+	if n != 0 || queued(t, f) != 2 || attempts != 1 || !strings.Contains(lastErr, "refused") {
+		t.Fatalf("outage purge: n %d queued %d attempts %d err %q", n, queued(t, f), attempts, lastErr)
+	}
+
+	st.SetDown(false)
+	mustOK(t, f.s.DeleteCollection(f.ctx, f.ana, f.casa.ID, "Casa"))
+	// An already-missing object counts as deleted.
+	_, err = f.s.pool.Exec(f.ctx, `INSERT INTO attachment_object_deletions (storage_key) VALUES ('attachments/gone')`)
+	mustOK(t, err)
+	n, err = f.s.PurgeDeletedObjects(f.ctx, 10)
+	mustOK(t, err)
+	if n != 5 || queued(t, f) != 0 || st.Len() != 0 {
+		t.Fatalf("purge: n %d queued %d objects %d", n, queued(t, f), st.Len())
+	}
+}
+
+func TestRunObjectPurger(t *testing.T) {
+	f := newFixture(t)
+	st := withStore(f)
+	e := f.add(f.ana, CreateEntryInput{Type: "note", Title: "n"})
+	_, err := f.s.AddAttachment(f.ctx, f.ana, e.ID, "p.png", "image/png", pngHeader)
+	mustOK(t, err)
+	ctx, cancel := context.WithCancel(f.ctx)
+	done := make(chan struct{})
+	go func() { f.s.RunObjectPurger(ctx, time.Hour); close(done) }()
+	mustOK(t, f.s.DeleteEntry(f.ctx, f.ana, e.ID)) // the nudge, not the hourly tick, must purge
+	deadline := time.Now().Add(5 * time.Second)
+	for st.Len() != 0 && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	cancel()
+	<-done
+	if st.Len() != 0 {
+		t.Fatal("purger did not remove the object after a delete")
 	}
 }

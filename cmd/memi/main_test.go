@@ -1,10 +1,13 @@
 package main
 
 import (
+	"context"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/Dash-AI-Tools/memi/internal/config"
 )
 
 func TestHealthcheck(t *testing.T) {
@@ -35,5 +38,18 @@ func TestHealthcheck(t *testing.T) {
 	}
 	if err := healthcheck("garbage"); err == nil {
 		t.Fatal("bad address must fail")
+	}
+}
+
+func TestNewObjectStore(t *testing.T) {
+	ctx := context.Background()
+	st, err := newObjectStore(ctx, config.S3Config{})
+	if err != nil || st != nil {
+		t.Fatalf("disabled: %v %v", st, err)
+	}
+	// An unreachable gateway must not stop startup.
+	st, err = newObjectStore(ctx, config.S3Config{Endpoint: "http://127.0.0.1:1", Bucket: "memi", AccessKey: "a", SecretKey: "b", Region: "us-east-1"})
+	if err != nil || st == nil {
+		t.Fatalf("unreachable: %v %v", st, err)
 	}
 }

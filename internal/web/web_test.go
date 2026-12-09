@@ -30,9 +30,14 @@ func newEnv(t *testing.T, allowSignup bool) *env { return newEnvMax(t, allowSign
 
 // newEnvMax is newEnv with a per-attachment size cap (0 = unlimited).
 func newEnvMax(t *testing.T, allowSignup bool, maxUpload int64) *env {
+	return newEnvStore(t, allowSignup, maxUpload, nil)
+}
+
+// newEnvStore is newEnvMax with image attachments in an object store.
+func newEnvStore(t *testing.T, allowSignup bool, maxUpload int64, store core.ObjectStore) *env {
 	t.Helper()
 	pool, _ := testdb.New(t)
-	cc := core.Config{AllowSignup: allowSignup, BcryptCost: 4, BaseURL: testBase, MaxUploadBytes: maxUpload}
+	cc := core.Config{AllowSignup: allowSignup, BcryptCost: 4, BaseURL: testBase, MaxUploadBytes: maxUpload, Objects: store}
 	svc := core.NewService(pool, cc)
 	cc.AllowSignup = true
 	open := core.NewService(pool, cc)

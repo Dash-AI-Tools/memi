@@ -54,6 +54,12 @@ services:
       MEMI_DEFAULT_CURRENCY: ${MEMI_DEFAULT_CURRENCY:-USD}
       MEMI_TRUST_PROXY: ${MEMI_TRUST_PROXY:-true}
       MEMI_LOG_LEVEL: ${MEMI_LOG_LEVEL:-info}
+      # Optional SeaweedFS (S3) image storage; empty means PostgreSQL.
+      MEMI_S3_ENDPOINT: ${MEMI_S3_ENDPOINT:-}
+      MEMI_S3_BUCKET: ${MEMI_S3_BUCKET:-}
+      MEMI_S3_ACCESS_KEY: ${MEMI_S3_ACCESS_KEY:-}
+      MEMI_S3_SECRET_KEY: ${MEMI_S3_SECRET_KEY:-}
+      MEMI_S3_REGION: ${MEMI_S3_REGION:-us-east-1}
 
 volumes:
   memi-db:

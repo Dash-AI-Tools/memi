@@ -40,6 +40,13 @@ type collectionArg struct {
 
 type emptyIn struct{}
 
+type createCollectionIn struct {
+	Name        string `json:"name" jsonschema:"Display name, up to 100 characters, for example Family trip 2027. The slug is derived from it."`
+	Description string `json:"description,omitempty" jsonschema:"What the collection is for, up to 1000 characters."`
+	Timezone    string `json:"timezone,omitempty" jsonschema:"IANA timezone such as Europe/Madrid; defaults to the server default."`
+	Currency    string `json:"currency,omitempty" jsonschema:"3-letter ISO 4217 code such as EUR for money fields; defaults to the server default."`
+}
+
 type fieldIn struct {
 	Key      string   `json:"key" jsonschema:"Field key: 1-32 lowercase letters, digits or underscores, starting with a letter, for example amount."`
 	Label    string   `json:"label,omitempty" jsonschema:"Human label; defaults to the capitalised key."`

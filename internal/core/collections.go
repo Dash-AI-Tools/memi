@@ -423,6 +423,9 @@ func (s *Service) DeleteCollection(ctx context.Context, actor Actor, collectionI
 	if strings.TrimSpace(confirmName) != c.Name {
 		return NewValidation("type the collection name exactly to confirm deletion", map[string]string{"confirm": "does not match " + strconv.Quote(c.Name)})
 	}
-	_, err = s.pool.Exec(ctx, `DELETE FROM collections WHERE id = $1`, c.ID)
-	return err
+	if _, err = s.pool.Exec(ctx, `DELETE FROM collections WHERE id = $1`, c.ID); err != nil {
+		return err
+	}
+	s.nudgePurge()
+	return nil
 }

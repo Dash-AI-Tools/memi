@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Dash-AI-Tools/memi/internal/core"
+	"github.com/Dash-AI-Tools/memi/internal/server"
 )
 
 // fieldVal is one formatted field value ready for a template. Exactly one of
@@ -266,18 +267,7 @@ func humanSize(n int64) string {
 	return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
 }
 
-// inlineSafe reports whether a content type may be displayed in the browser
-// instead of downloaded: raster images and PDFs. SVG is excluded because it
-// can carry active content.
-func inlineSafe(ct string) bool {
-	switch strings.ToLower(ct) {
-	case "application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "image/bmp":
-		return true
-	}
-	return false
-}
-
-func isImage(ct string) bool { return strings.HasPrefix(ct, "image/") && inlineSafe(ct) }
+func isImage(ct string) bool { return strings.HasPrefix(ct, "image/") && server.InlineSafe(ct) }
 
 // canEdit reports whether a collection role may change data.
 func canEdit(r core.Role) bool { return roleRank(r) >= roleRank(core.RoleEditor) }

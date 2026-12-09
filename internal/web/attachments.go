@@ -3,9 +3,7 @@ package web
 import (
 	"errors"
 	"io"
-	"mime"
 	"net/http"
-	"strconv"
 
 	"github.com/Dash-AI-Tools/memi/internal/core"
 	"github.com/Dash-AI-Tools/memi/internal/server"
@@ -106,24 +104,10 @@ func (a *App) fileDownload(w http.ResponseWriter, r *http.Request) {
 		a.redirectToLogin(w, r)
 		return
 	}
-	att, data, err := a.svc.GetAttachmentContent(r.Context(), actor, r.PathValue("id"))
+	att, body, err := a.svc.GetAttachmentContent(r.Context(), actor, r.PathValue("id"))
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
-	disp := "attachment"
-	if inlineSafe(att.ContentType) {
-		disp = "inline"
-	}
-	h := w.Header()
-	h.Set("Content-Type", att.ContentType)
-	h.Set("X-Content-Type-Options", "nosniff")
-	cd := mime.FormatMediaType(disp, map[string]string{"filename": att.Filename})
-	if cd == "" {
-		cd = disp
-	}
-	h.Set("Content-Disposition", cd)
-	h.Set("Content-Length", strconv.Itoa(len(data)))
-	h.Set("Cache-Control", "private, no-cache")
-	_, _ = w.Write(data)
+	server.ServeAttachment(w, r, att, body)
 }

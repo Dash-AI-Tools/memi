@@ -10,11 +10,13 @@ import (
 	"net/textproto"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/Dash-AI-Tools/memi/internal/core"
+	"github.com/Dash-AI-Tools/memi/internal/objectstore/objectstoretest"
 )
 
 // pngBytes is a valid 1x1 PNG.
@@ -515,4 +517,43 @@ func mustSecret(t *testing.T, e *env, a core.Actor) string {
 		t.Fatal(err)
 	}
 	return s
+}
+
+func TestAttachmentsInObjectStorage(t *testing.T) {
+	st := objectstoretest.New()
+	e := newEnvStore(t, true, 0, st)
+	ana, eve := e.browser(), e.browser()
+	ana.signup("Ana", "ana@example.com")
+	eve.signup("Eve", "eve@example.com")
+	slug := e.shared(ana, "Casa", "viewer")
+	actor := e.coreActor("ana@example.com")
+	en, err := e.open.CreateEntry(context.Background(), actor, e.collID(actor, slug), core.CreateEntryInput{Type: "note", Title: "Photos"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := "/app/c/" + slug + "/entries/" + en.ID
+	wantStatus(t, ana.upload(base+"/attachments", "pic.png", "image/png", pngBytes), 303)
+	atts, _ := e.open.ListAttachments(context.Background(), actor, en.ID)
+	if len(atts) != 1 || st.Len() != 1 {
+		t.Fatalf("attachments %d, objects %d", len(atts), st.Len())
+	}
+	png := atts[0]
+	r := ana.get("/files/" + png.ID)
+	wantStatus(t, r, 200)
+	if r.Body != string(pngBytes) || r.Header.Get("Content-Type") != "image/png" || r.Header.Get("X-Content-Type-Options") != "nosniff" ||
+		!strings.HasPrefix(r.Header.Get("Content-Disposition"), "inline") || r.Header.Get("Content-Length") != strconv.Itoa(len(pngBytes)) {
+		t.Errorf("object download: %v", r.Header)
+	}
+	wantBody(t, ana.get(base), "pic.png")
+	wantStatus(t, eve.get("/files/"+png.ID), 404)
+
+	st.SetDown(true)
+	wantStatus(t, ana.get("/files/"+png.ID), 503)
+	up := ana.upload(base+"/attachments", "new.png", "image/png", pngBytes)
+	wantStatus(t, up, 303)
+	wantBody(t, ana.follow(up), "temporarily unavailable")
+	wantBody(t, ana.get(base), "pic.png") // the entry page still renders
+	if atts, _ := e.open.ListAttachments(context.Background(), actor, en.ID); len(atts) != 1 {
+		t.Errorf("attachment created during outage: %d", len(atts))
+	}
 }

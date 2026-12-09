@@ -40,6 +40,19 @@ func decodeBase64(s string) ([]byte, error) {
 }
 
 func registerWriteTools(s *mcp.Server, svc *core.Service) {
+	addTool(s, "create_collection", "Create a collection",
+		"Creates a shared collection with you (the token's owner) as its owner and only member, the built-in entry types and an Overview dashboard. Needs a write-scope token. Use it only when none of your collections (see list_collections) fits; then call save_type with the returned slug to add types. Your default collection does not change.",
+		false, func(ctx context.Context, a core.Actor, in createCollectionIn) (collectionOut, string, error) {
+			c, err := svc.CreateCollection(ctx, a, core.CreateCollectionInput{Name: in.Name, Description: in.Description,
+				Timezone: in.Timezone, Currency: in.Currency})
+			if err != nil {
+				return collectionOut{}, "", err
+			}
+			out := collectionView(*c)
+			return out, fmt.Sprintf("Created collection %q (slug %s, id %s) as %s; timezone %s, currency %s. Pass collection %q to other tools to use it.",
+				out.Name, out.Slug, out.ID, out.Role, out.Timezone, out.Currency, out.Slug), nil
+		})
+
 	addTool(s, "save_type", "Create or replace an entry type",
 		"Creates an entry type, or replaces the definition of an existing type when the key already exists (existing entries are kept as they are). Needs a write-scope token and the editor role. Prefer an existing type from list_types; define a new one only when none fits.",
 		false, func(ctx context.Context, a core.Actor, in saveTypeIn) (typeOut, string, error) {
