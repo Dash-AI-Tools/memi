@@ -57,6 +57,9 @@ Small fixes and documentation changes do not need a proposal. If a fix changes d
 
 ## Commits and pull requests
 
+- Once per clone, run `make hooks`. That sets `core.hooksPath` to `.githooks`.
+- The pre-push hook scans blobs in the commits being pushed and blocks a tracked `.env` (except `.env.example`), a PEM private key, an `AKIA…` access key id, and any secret-named assignment or database URL whose value looks real. Placeholders stay allowed. Your ignored local `.env` is not part of the push.
+- CI runs the same check on every push and pull request. Skipping `make hooks`, or using `git push --no-verify`, does not skip GitHub.
 - Keep commits focused, with a short imperative subject line (for example "Add attachment size limit to REST upload") and a body that explains why when it is not obvious.
 - One logical change per pull request. Describe what changed and how you tested it, and link the OpenSpec change if there is one.
 - The PR should pass CI and update docs (`README.md`, `docs/`) when behavior or configuration changes.

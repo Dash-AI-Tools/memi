@@ -1,4 +1,4 @@
-.PHONY: build run test-db test lint fmt
+.PHONY: build run test-db test lint fmt hooks scan-secrets
 
 VERSION ?= dev
 TEST_DB_URL ?= postgres://memi:memi@localhost:55432/memi?sslmode=disable
@@ -23,3 +23,9 @@ lint:
 
 fmt:
 	gofmt -w .
+
+hooks:
+	git config core.hooksPath .githooks
+
+scan-secrets:
+	./scripts/scan-secrets.sh --all
